@@ -39,6 +39,10 @@ using namespace std;
 #define IDC_EDIT_ERRORES    112
 #define IDC_AST_GRAPH       113
 #define IDC_EDIT_CONSOLA    114
+#define IDM_GRAMATICA_DOCUMENTO 200
+#define IDM_GRAMATICA_EXTENDIDA 201
+
+static GramaticaLP gramatica = GramaticaLP::Documento;
 
 /* Handles de controles de la ventana */
 HWND hTab;
@@ -184,7 +188,7 @@ static void ejecutarAnalisis(HWND hWnd) {
     const vector<Token>& errLexicos = lexer.getErrores();
 
     /* 2. Analisis sintactico y construccion del AST */
-    Parser parser(tokens);
+    Parser parser(tokens, gramatica);
     auto ast = parser.parsear();
     bool sintaxisValida = parser.esAceptado();
     const auto& errSintacticos = parser.getErrores();
@@ -258,7 +262,7 @@ static void ejecutarProgramaLP(HWND hWnd) {
     const auto& errLexicos = lexer.getErrores();
 
     /* 2. Analisis sintactico */
-    Parser parser(tokens);
+    Parser parser(tokens, gramatica);
     auto ast = parser.parsear();
     bool sintaxisValida = parser.esAceptado();
     const auto& errSintacticos = parser.getErrores();
@@ -479,11 +483,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
         /* Codigo de ejemplo por defecto */
         setEditText(hEditEntrada,
-            "func int sumar(int a, int b) {\r\n"
+            "int sumar(int a, int b) {\r\n"
             "    return a + b;\r\n"
             "}\r\n"
             "\r\n"
-            "void main() {\r\n"
+            "main() {\r\n"
             "    int edad;\r\n"
             "    float promedio;\r\n"
             "    int total;\r\n"
@@ -534,6 +538,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
+        case IDM_GRAMATICA_DOCUMENTO:
+        case IDM_GRAMATICA_EXTENDIDA:
+            gramatica = LOWORD(wParam) == IDM_GRAMATICA_DOCUMENTO ? GramaticaLP::Documento : GramaticaLP::Extendida;
+            CheckMenuRadioItem(GetSubMenu(GetMenu(hWnd), 0), IDM_GRAMATICA_DOCUMENTO, IDM_GRAMATICA_EXTENDIDA,
+                               LOWORD(wParam), MF_BYCOMMAND);
+            SetWindowTextA(hLabelStatus, "Gramatica actualizada. Analiza el programa para regenerar los reportes.");
+            break;
 
         case IDC_BTN_ABRIR: {
             char szFile[MAX_PATH] = {};
@@ -595,11 +606,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
         case IDC_BTN_EJ_VALIDO:
             setEditText(hEditEntrada,
-                "func int multiplicar(int a, int b) {\r\n"
+                "int multiplicar(int a, int b) {\r\n"
                 "    return a * b;\r\n"
                 "}\r\n"
                 "\r\n"
-                "void main() {\r\n"
+                "main() {\r\n"
                 "    int edad;\r\n"
                 "    float promedio;\r\n"
                 "    int calculo;\r\n"
@@ -620,7 +631,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
         case IDC_BTN_EJ_ERROR:
             setEditText(hEditEntrada,
-                "void main() {\r\n"
+                "main() {\r\n"
                 "    int edad\r\n"
                 "    edad = 20;\r\n"
                 "}");
@@ -700,11 +711,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow) {
     wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
     RegisterClassExA(&wc);
 
+    HMENU menu = CreateMenu();
+    HMENU opcionesGramatica = CreatePopupMenu();
+    AppendMenuA(opcionesGramatica, MF_STRING, IDM_GRAMATICA_DOCUMENTO, "Documento LP");
+    AppendMenuA(opcionesGramatica, MF_STRING, IDM_GRAMATICA_EXTENDIDA, "Extendida");
+    CheckMenuRadioItem(opcionesGramatica, IDM_GRAMATICA_DOCUMENTO, IDM_GRAMATICA_EXTENDIDA,
+                       IDM_GRAMATICA_DOCUMENTO, MF_BYCOMMAND);
+    AppendMenuA(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opcionesGramatica), "Gramatica");
+
     HWND hWnd = CreateWindowExA(0, "LexLP_Clase",
         "Compilador LP - Entorno Integrado: Lexico, Sintactico (Parser), AST y Ejecucion",
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 1080, 700,
-        NULL, NULL, hInstance, NULL);
+        NULL, menu, hInstance, NULL);
 
     SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hAppIcon);
     SendMessage(hWnd, WM_SETICON, ICON_SMALL, (LPARAM)hAppIcon);

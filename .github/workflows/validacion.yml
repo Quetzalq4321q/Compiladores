@@ -22,15 +22,21 @@ jobs:
       - name: Verificar la CLI y sus reportes
         working-directory: build
         run: |
-          ./compilador_lp ../tests/entregable2_integral.lp
+          ./compilador_lp ../tests/gramatica_documento_integral.lp
+          grep -F 'Valor: 14 0 0 1.5' output/ejecucion.txt
+          ./compilador_lp --extendido ../tests/entregable2_integral.lp
           grep -F 'Valor: 15' output/ejecucion.txt
-          ./compilador_lp --no-run ../tests/entregable2_lectura_arreglo.lp
+          ./compilador_lp --no-run ../tests/gramatica_documento_integral.lp
           grep -F 'se solicito --no-run' output/ejecucion.txt
           codigo=0
-          ./compilador_lp ../tests/entregable2_invalido_expresion.lp || codigo=$?
+          ./compilador_lp ../tests/entregable2_integral.lp || codigo=$?
           test "$codigo" -eq 2
           grep -F 'PROGRAMA RECHAZADO' output/errores.txt
           test -s output/ast.svg
+          codigo=0
+          ./compilador_lp --extendido ../tests/entregable2_invalido_expresion.lp || codigo=$?
+          test "$codigo" -eq 2
+          grep -F 'PROGRAMA RECHAZADO' output/errores.txt
       - name: Compilar y probar la imagen Docker
         run: |
           docker build -t compiladores-lp:ci .

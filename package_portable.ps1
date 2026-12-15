@@ -40,7 +40,7 @@ foreach ($doc in @("README.md", "MANUAL_USUARIO.md", "INFORME_ENTREGABLE2.md", "
     Copy-Item (Join-Path $root $doc) $stage
 }
 $docsStage = New-Item -ItemType Directory -Path (Join-Path $stage "docs")
-foreach ($doc in @("INFORME_FINAL.md", "Informe_Final_Compiladores_LP.docx")) {
+foreach ($doc in @("INFORME_FINAL.md", "Informe_Final_Compiladores_LP.pdf")) {
     Copy-Item (Join-Path $root "docs\$doc") $docsStage.FullName
 }
 foreach ($dll in @("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll")) {

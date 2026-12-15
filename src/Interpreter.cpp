@@ -308,22 +308,25 @@ RuntimeValue Interpreter::ejecutarBloque(shared_ptr<ASTNode> nodo, shared_ptr<En
 
 void Interpreter::ejecutarVariables(const vector<shared_ptr<VarDeclNode>>& vars, shared_ptr<Environment> env) {
     for (const auto& decl : vars) {
+        const size_t inicioDimTipo = decl->tipo.find('[');
         for (const auto& nomConDim : decl->nombres) {
             /* Extraer nombre y posibles dimensiones (ej: arr[10][20]) */
-            size_t corch = nomConDim.find('[');
-            string nombreLimpio = (corch == string::npos) ? nomConDim : nomConDim.substr(0, corch);
+            const size_t inicioDimId = nomConDim.find('[');
+            const string nombreLimpio = nomConDim.substr(0, inicioDimId);
+            const string& declarador = inicioDimId == string::npos ? decl->tipo : nomConDim;
+            const size_t inicioDim = inicioDimId == string::npos ? inicioDimTipo : inicioDimId;
 
-            if (corch == string::npos) {
+            if (inicioDim == string::npos) {
                 /* Variable simple */
                 env->definir(nombreLimpio, valorPorDefecto(decl->tipo));
             } else {
                 /* Arreglo con dimensiones */
                 vector<int> dims;
-                size_t p = corch;
-                while (p < nomConDim.size() && nomConDim[p] == '[') {
-                    size_t fin = nomConDim.find(']', p);
+                size_t p = inicioDim;
+                while (p < declarador.size() && declarador[p] == '[') {
+                    size_t fin = declarador.find(']', p);
                     if (fin != string::npos) {
-                        string tamStr = nomConDim.substr(p + 1, fin - p - 1);
+                        string tamStr = declarador.substr(p + 1, fin - p - 1);
                         try {
                             dims.push_back(stoi(tamStr));
                         } catch (...) {

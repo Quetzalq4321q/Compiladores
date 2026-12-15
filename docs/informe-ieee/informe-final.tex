@@ -1,0 +1,210 @@
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage{graphicx,booktabs,array,tabularx,amsmath}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+\hypersetup{pdftitle={Compiladores LP: informe técnico final},pdfauthor={Gabriel Andre Pajuelo Aranibar; Armando Manuel Enriquez Eguiluz; Victor Gabriel Lupinta Flores}}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\renewcommand{\refname}{Referencias}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\newcommand{\rama}{https://github.com/Quetzalq4321q/Compiladores/blob/codex/revision-final-lp}
+\newcommand{\commit}[1]{\href{https://github.com/Quetzalq4321q/Compiladores/commit/#1}{\texttt{#1}}}
+\newcommand{\codigo}[1]{\texttt{#1}}
+\newcommand{\produccion}[2]{%
+  \par\addvspace{0.12em}\begingroup\small\raggedright
+  \noindent\texttt{\bfseries #1}\par\nobreak
+  \noindent\hangindent=1.1em\hangafter=1\(\to\)\ \texttt{#2}\par\endgroup}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\lstset{basicstyle=\footnotesize\ttfamily,breaklines=true,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,frame=lines,framesep=3pt,xleftmargin=0.3em,xrightmargin=0.3em}
+\setlength{\emergencystretch}{1.25em}
+
+\title{\texorpdfstring{\includegraphics[height=1.4cm]{logo_lasalle.png}\\[0.35em]}{}%
+Compiladores LP: informe técnico final y validación de la gramática LL(1)}
+
+\author{\IEEEauthorblockN{Gabriel Andre Pajuelo Aranibar, Armando Manuel Enriquez Eguiluz y Victor Gabriel Lupinta Flores}
+\IEEEauthorblockA{\textit{Papichulko Team}\\ Universidad La Salle\\ Asignatura de Compiladores, diciembre de 2026}}
+
+\begin{document}
+\pagestyle{plain}
+\raggedbottom
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+Compiladores LP es una aplicación C++20 que recibe código fuente, clasifica sus lexemas, registra identificadores, verifica la sintaxis, construye un árbol de sintaxis abstracta y ejecuta los programas aceptados mediante un intérprete. Este informe documenta la evolución del repositorio desde septiembre de 2026, contrasta la implementación con la gramática del curso y presenta resultados reproducibles de la revisión final. El perfil predeterminado aplica las producciones del documento de referencia. Un perfil extendido conserva las construcciones de entregas anteriores. La transcripción de la gramática contiene 48 no terminales y 89 alternativas. El cálculo de los conjuntos de predicción no encontró intersecciones entre alternativas del mismo no terminal. El caso integral del perfil del documento produjo el retorno LP \(-16\) y un árbol SVG de 104 nodos. La evaluación incluye diagnóstico sintáctico e interpretación; la comprobación semántica estática queda pendiente.
+\end{abstract}
+
+\begin{IEEEkeywords}
+análisis léxico, gramática LL(1), descenso recursivo, árbol de sintaxis abstracta, interpretación, lenguaje LP.
+\end{IEEEkeywords}
+
+\section{Alcance y método de revisión}
+
+El objetivo es entregar un sistema que permita analizar y ejecutar programas LP, inspeccionar su estructura y reproducir los resultados. La consola \codigo{compilador\_lp} se construye en Windows y Linux. El ejecutable \codigo{Compiladores.exe} presenta el editor, los reportes, la vista gráfica y la salida del intérprete en Windows.
+
+Se contrastaron tres fuentes. La gramática del curso fija las producciones del perfil predeterminado \cite{gramatica}. El código fuente y las pruebas permiten observar los efectos de cada regla. Los commits, etiquetas y el registro de cambios documentan la secuencia de entregas \cite{historial,cambios}. La revisión abarca la rama \codigo{codex/revision-final-lp} y toma \commit{247ff4d} como punto de partida. Los tres integrantes corresponden a la autoría del informe. Las fases y sus cambios se describen a nivel de equipo.
+
+\section{Evolución del proyecto}
+
+La Tabla~\ref{tab:historia} usa la fecha local de los commits. El changelog identifica 0.2.0 y 0.3.0 como etapas previas a \codigo{v1.0.0}, dedicadas a la interfaz y a la importación de archivos. Los números 2.0.0 y 2.1.0 también se registran como etapas de desarrollo. Las etiquetas \codigo{v1.1.0} y \codigo{v1.1.1} identifican publicaciones de mantenimiento. Esta distinción explica el solapamiento de la numeración.
+
+\begin{table}[!t]
+\caption{Hitos trazables del repositorio}
+\label{tab:historia}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{0.18\columnwidth} Y@{}}
+\toprule
+Fecha & Evidencia y resultado \\
+\midrule
+15 sep. & \commit{b11d497}, \commit{84b9396} y \commit{5bc26d1}. Prototipo léxico, actualización del escaneo y simplificación de los reportes. \\
+29 sep. & \commit{4537623} y \commit{b26f123}. Operadores, tabla de símbolos, pruebas y validación de entrada. \commit{3fb20f6} incorpora la CLI en Docker. \commit{c1ae1a2} corresponde a \codigo{v1.0.0}. \\
+10 nov. & \commit{d3422f3}. Análisis sintáctico por descenso recursivo, AST textual y primera integración con la interfaz. \\
+12 nov. & \commit{3ea3291}. Interpretación del AST, ámbitos, funciones y consola de ejecución. \commit{79e6ed9} incorpora la compilación directa y \commit{a6713f2} prepara el portátil. \\
+13 nov. & \commit{76d854d}, \commit{d57bfbe} y \commit{fa3cd61}. Restauración de la ejecución, actualización de reportes y mejor lectura del AST. Etiquetas \codigo{v1.1.0} y \codigo{v1.1.1}. \\
+17 nov. & \commit{f07551f}. Entregable 2, recuperación y pruebas de expresiones. \commit{bf5a2c6}. Grafo SVG y vista nativa. Etiquetas \codigo{v2.2.0} y \codigo{v2.3.0}. \\
+24 nov. & \commit{21e2fd5}, etiqueta \codigo{v2.3.1}. Disposición vertical, ajuste del árbol completo y ampliación centrada en el puntero. \\
+14 dic. & \commit{691c8f1} y \commit{247ff4d}. Corrección de \codigo{scanf} indexado, reportes de CLI, validación continua y primera edición del informe final. \\
+Revisión actual & Alineación con el documento LL(1), pruebas de ambos perfiles y edición final en LaTeX. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Arquitectura y nombres del código}
+
+El recorrido de una fuente LP comienza en \codigo{src/cli\_main.cpp} o \codigo{src/main.cpp}. La aplicación comprueba la entrada, obtiene el texto y ejecuta \codigo{Lexer::analizar()}. A continuación, entrega el vector de \codigo{Token} a \codigo{Parser::parsear()}; el parser consume tokens ya clasificados. Las dos interfaces calculan la aceptación a partir de los errores léxicos y sintácticos. \codigo{ASTGraph::fromProgram()} transforma el árbol en nodos y conexiones aptos para SVG y WinAPI. \codigo{Interpreter::ejecutar()} solo se invoca después de un análisis aceptado y cuando se solicita ejecución \cite{codigo,pruebas}.
+
+\subsection{Entrada, tokenización y tabla de símbolos}
+
+\codigo{ErrorHandler} da diagnósticos de entrada y prepara los reportes; \codigo{FileConverter} obtiene la fuente. Los archivos \codigo{.lp} y \codigo{.txt} son la entrada portátil. La extracción de \codigo{.docx} y \codigo{.pdf} es específica de Windows y el PDF requiere Word. El lexer registra la línea inicial del lexema, distingue palabras reservadas, comentarios, literales y operadores, y emite \codigo{LEX\_EOF} al finalizar. Los terminales \codigo{id}, \codigo{num\_int}, \codigo{num\_dec} y \codigo{texto} se corresponden con \codigo{ID}, \codigo{NUM\_INT}, \codigo{NUM\_DEC} y \codigo{TEXTO}. El token \codigo{OP\_COMP} reúne \codigo{>}, \codigo{>=}, \codigo{<}, \codigo{<=}, \codigo{!=} y \codigo{==}; \codigo{KW\_FUNC} clasifica \codigo{func}.
+
+\codigo{SymbolTable::agregar()} almacena entradas \codigo{SymbolEntry}. El vector \codigo{entradas} conserva el orden de la primera aparición. El mapa \codigo{mapaIndices} enlaza cada nombre con su posición base cero. Cada entrada guarda \codigo{pos}, \codigo{nombre}, \codigo{lineaIni} y \codigo{apariciones}. Un token identificador guarda esa posición en \codigo{symbolIndex}. Por ejemplo, el identificador \codigo{doble} del caso integral aparece en la declaración de la línea 1 y en la llamada de la línea 17. La tabla registra ambas ocurrencias bajo el mismo índice.
+
+\subsection{Parser, recuperación y AST}
+
+El descenso recursivo asigna un método a las producciones principales. Las repeticiones se implementan con bucles cuando corresponde. El parser construye un \codigo{ProgramNode} con funciones y principal. Cada \codigo{FunctionDeclNode} referencia un \codigo{BlockNode}; sus hijos incluyen \codigo{VarDeclNode}, \codigo{AssignNode}, \codigo{ScanfNode}, \codigo{PrintlnNode} y nodos de selección, ciclo y retorno. Las expresiones se representan mediante \codigo{IdentifierNode}, \codigo{LiteralNode}, \codigo{UnaryOpNode} y \codigo{BinaryOpNode}. \codigo{FuncCallNode} representa la invocación en los contextos admitidos por cada perfil.
+
+Cada \codigo{SyntaxError} registra la ubicación en \codigo{linea} y el lexema en \codigo{tokenEncontrado}. Completan el diagnóstico los campos \codigo{construccionEsperada} y \codigo{mensaje}. La recuperación del parser busca un punto y coma, un cierre de bloque o el comienzo reconocible de otra construcción. El AST parcial sigue disponible para inspección. La vista textual usa \codigo{toTreeString()}, mientras \codigo{ASTGraph::toSVG()} exporta la disposición de nodos que comparte con \codigo{ASTGraphView}.
+
+\section{Correspondencia con el documento LL(1)}
+
+\subsection{Comprobación predictiva}
+
+Se transcribió la tabla del documento sin agregar producciones al perfil de referencia. Para cada alternativa \(A\to\alpha\), se calculó \(\mathrm{FIRST}(\alpha)\) y se incorporó \(\mathrm{FOLLOW}(A)\) a su conjunto de predicción cuando \(\alpha\) era anulable. \(\mathrm{FOLLOW}(\text{PROGRAMA})\) incluye el fin de archivo. Al comparar los conjuntos de predicción por no terminal se obtuvieron 48 no terminales, 89 alternativas y cero intersecciones. La comprobación se refiere a los terminales ya clasificados por el lexer.
+
+En \codigo{COMPLEMENTO}, \codigo{FUNCION} comienza con \codigo{func}. Los comienzos de \codigo{EXPRESION} son \codigo{id}, números, texto, \codigo{!}, \codigo{(}, \codigo{+} o \codigo{-}. La elección requiere un token de anticipación. \codigo{ARGUMENTOS} permite vacío al encontrar \codigo{)}. En \codigo{SINO}, \codigo{else} selecciona la rama explícita y se distingue del cierre o del inicio del siguiente comando. \codigo{SIGNO} permite vacío ante un identificador o una constante numérica. La transcripción completa se incluye en el Apéndice.
+
+\subsection{Decisiones de implementación}
+
+La Tabla~\ref{tab:reglas} relaciona las producciones con los nombres reales de C++. En consola, \codigo{--extendido} permite repetir los casos de entregas previas. En WinAPI se elige el perfil desde el menú \textbf{Gramatica}. Ambos usan las mismas clases de lexer, AST e intérprete. La distinción de perfiles se aplica en el parser. El catálogo léxico histórico conserva las palabras y alias que reconocía; el perfil del documento exige el lexema formal cuando corresponda.
+
+\begin{table}[!t]
+\caption{Producciones revisadas y correspondencia con C++}
+\label{tab:reglas}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{0.50\columnwidth} Y@{}}
+\toprule
+Producción y método & Regla del perfil Documento LP \\
+\midrule
+\codigo{PRINCIPAL}\newline\codigo{parsePrincipal()} & \codigo{main()} seguido de bloque, con el tipo de retorno implícito en el AST. \\
+\codigo{DECLARACION\_FUNCION}\newline\codigo{parseDeclaracionFuncion()} & Tipo de retorno, nombre, parámetros y bloque. \codigo{func} identifica una llamada. \\
+\codigo{TIPO}, \codigo{LISTA\_ID}\newline\codigo{parseTipo()}, \codigo{parseListaId()} & Los tipos base son \codigo{char}, \codigo{float}, \codigo{int} y \codigo{boolean}. La dimensión pertenece al tipo, como en \codigo{int[2] a, b;}. \\
+\codigo{ASIGNACION}\newline\codigo{parseAsignacion()} & El destino es un identificador simple. La indexación se reconoce en términos y destinos de lectura. \\
+\codigo{COMPLEMENTO}, \codigo{FUNCION}\newline\codigo{parseComplemento()}, \codigo{parseFuncion()} & El complemento es una expresión o una llamada completa. Una llamada independiente sigue la producción \codigo{FUNCION}, sin punto y coma. \\
+\codigo{TERMINO\_ESCRITURA}\newline\path{parseTerminoEscritura()} & \codigo{println} recibe identificadores con índices opcionales, constantes numéricas y texto. \\
+\codigo{FACTOR}, \codigo{RETORNO}\newline\codigo{parseFactor()}, \codigo{parseRetorno()} & El signo \codigo{+} o \codigo{-} precede un término. \codigo{!} precede un factor. \codigo{return} exige expresión y punto y coma. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La jerarquía que comienza en \codigo{parseExpresionO()} aplica OR, AND, comparación, suma y resta, y finalmente multiplicación, división y módulo. Los niveles binarios repetibles agrupan de izquierda a derecha. \codigo{EXPRESION\_RELACIONAL2} admite una comparación en ese nivel. El método \codigo{parseDimension2()} consume expresiones aditivas entre corchetes. Así, \codigo{datos[1+1]} es válido; una comparación directa dentro de los corchetes se rechaza.
+
+El ejemplo siguiente usa el perfil Documento LP. Evalúa \(1+2\cdot3\), pasa el resultado como argumento a la función, almacena el retorno en una variable y luego lo imprime. El ejemplo completo de pruebas añade arreglos, un condicional, un ciclo, lectura simulada y una llamada autónoma \cite{pruebas}.
+
+\noindent\begin{minipage}{\columnwidth}
+\begin{lstlisting}
+int doble(int n) {
+    return n * 2;
+}
+main() {
+    int resultado;
+    resultado = func doble(1 + 2 * 3);
+    println("Resultado:", resultado);
+}
+\end{lstlisting}
+\end{minipage}
+
+\section{Interpretación y límites}
+
+\codigo{RuntimeValue} representa enteros, flotantes, caracteres, booleanos, cadenas, arreglos y \codigo{void}. \codigo{Environment} administra variables mediante entornos encadenados. El intérprete evalúa el programa desde \codigo{main}, ejecuta bloques y llamadas, aplica cortocircuito lógico y acumula la salida de \codigo{println}. El AST conserva las dimensiones de una declaración formal en el tipo. Al ejecutar \codigo{int[2][3] tabla, copia;}, se crean dos arreglos de dos por tres, con almacenamiento independiente. En la sintaxis histórica también se admiten dimensiones después del identificador.
+
+\codigo{scanf} simula una entrada de cero. En un destino como \codigo{tabla[indice][2]}, el intérprete evalúa ambos índices, comprueba sus límites y escribe el cero en el elemento seleccionado. La ejecución registra errores como división por cero, llamada inexistente e índice fuera de rango. El límite de pasos protege contra la ejecución indefinida de ciclos accidentales.
+
+La comprobación semántica estática queda pendiente. Una fase adicional tendría que resolver declaraciones por ámbito a partir del AST, verificar duplicados y usos, comprobar tipos de asignación y retorno, validar argumentos y decidir la compatibilidad de dimensiones. La tabla de símbolos léxica cumple una función de trazabilidad de nombres. Los tipos de \codigo{RuntimeValue} pertenecen a la evaluación en ejecución. La gramática tampoco define una producción para \codigo{for}.
+
+\section{Verificación y reproducción}
+
+\subsection{Pruebas y resultados}
+
+La suite \codigo{lexer} valida tokens, operadores, comentarios, errores y el registro de identificadores. La suite \codigo{parser} conserva los casos de las entregas previas en el perfil extendido e incorpora 7 entradas aceptadas y 22 rechazadas en el perfil del documento. Entre los rechazos se comprueban \codigo{void main()}, \codigo{return;}, \codigo{println(1+2)}, una asignación indexada y las declaraciones locales posteriores a un comando. También se verifican la construcción del AST parcial y la ejecución de arreglos declarados en el tipo.
+
+\begin{table}[!t]
+\caption{Evidencia en Windows x64}
+\label{tab:evidencia}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{0.35\columnwidth} Y@{}}
+\toprule
+Comprobación & Resultado observado \\
+\midrule
+CTest en Release & Dos suites aprobadas con MinGW GCC 15.2.0. Se construyeron la CLI, WinAPI y los ejecutables de prueba. \\
+WinAPI & Se verificó la selección de ambos perfiles y la ejecución del ejemplo inicial en Documento LP. \\
+Integral del documento & CLI 0, impresión \codigo{Valor: 14 0 0 1.5}, retorno LP \(-16\), SVG con 104 nodos y 103 conexiones. \\
+Integral previo con \codigo{--extendido} & CLI 0, impresión \codigo{Valor: 15}, retorno LP \(-16\), SVG con 73 nodos y 72 conexiones. \\
+Integral previo con el perfil predeterminado & CLI 2 y diagnóstico sintáctico de rechazo. \\
+Solo análisis & CLI 0 para el integral del documento. \codigo{ejecucion.txt} registra la omisión solicitada. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Procedimiento}
+
+Desde la raíz del repositorio se configura CMake, se compila y se ejecutan las pruebas. En Windows se usa MinGW y se agrega la extensión \codigo{.exe} a la ruta de la CLI. Las ejecuciones mostradas usan \codigo{build} como directorio de trabajo para aislar sus reportes.
+
+\noindent\begin{minipage}{\columnwidth}
+\begin{lstlisting}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+cd build
+./compilador_lp \
+  ../tests/gramatica_documento_integral.lp
+./compilador_lp --extendido \
+  ../tests/entregable2_integral.lp
+\end{lstlisting}
+\end{minipage}
+
+La CLI deposita \codigo{tokens.txt}, \codigo{tabla\_simbolos.txt}, \codigo{ast.txt}, \codigo{ast.svg}, \codigo{errores.txt} y \codigo{ejecucion.txt} en \codigo{output/}. El código de proceso es 0 cuando el flujo concluye correctamente, 1 ante errores de entrada o argumentos, 2 ante errores del programa y 3 si falla la escritura de reportes. El retorno del programa LP aparece aparte en \codigo{ejecucion.txt}. GitHub Actions compila en Linux, ejecuta CTest, prueba ambos perfiles y arranca la imagen Docker \cite{validacion}. El paquete portátil reúne la CLI, la interfaz WinAPI, los ejemplos y el informe.
+
+\section{Conclusiones}
+
+La evolución del repositorio convirtió el escáner inicial en una herramienta de análisis e interpretación con salidas inspeccionables. La revisión valida la sintaxis del documento LL(1) como comportamiento predeterminado y mantiene reproducibles las entregas anteriores mediante el perfil extendido. El caso integral traza la precedencia, las funciones, los arreglos y el control de flujo hasta un resultado concreto. El siguiente nivel de validación del lenguaje corresponde al análisis semántico estático del AST.
+
+\appendix[Gramática de referencia completa]
+Las producciones mantienen los no terminales y terminales del documento, con \(\varepsilon\) para la cadena vacía. La barra separa alternativas; \codigo{\textbar\textbar} es el terminal OR. El inicio es \codigo{PROGRAMA} y todo programa debe consumir la entrada hasta el fin de archivo.
+\input{gramatica-lp.tex}
+
+\begin{thebibliography}{00}
+\bibitem{gramatica} \emph{Gramática del Lenguaje LP}, documento de referencia del curso, archivo \codigo{Gramatica\_LP\_LL1.docx}, s. f.
+\bibitem{historial} Compiladores LP, \href{https://github.com/Quetzalq4321q/Compiladores/commits/codex/revision-final-lp/}{Historial de commits} y \href{https://github.com/Quetzalq4321q/Compiladores/releases}{versiones publicadas}, 2026.
+\bibitem{cambios} Compiladores LP, \href{\rama/CHANGELOG.md}{Registro de cambios}, 2026.
+\bibitem{codigo} Compiladores LP, \href{\rama/src/Parser.cpp}{\codigo{Parser.cpp}}, \href{\rama/src/Lexer.cpp}{\codigo{Lexer.cpp}}, \href{\rama/src/SymbolTable.cpp}{\codigo{SymbolTable.cpp}}, \href{\rama/src/Interpreter.cpp}{\codigo{Interpreter.cpp}} y \href{\rama/src/ASTGraph.cpp}{\codigo{ASTGraph.cpp}}, revisión final, 2026.
+\bibitem{pruebas} Compiladores LP, \href{\rama/tests/test_lexer.cpp}{suite léxica}, \href{\rama/tests/test_parser.cpp}{suite sintáctica} y \href{\rama/tests/gramatica_documento_integral.lp}{ejemplo integral del documento}, 2026.
+\bibitem{validacion} Compiladores LP, \href{\rama/.github/workflows/validacion.yml}{flujo de validación} y \href{https://github.com/Quetzalq4321q/Compiladores/pull/1/checks}{resultados del pull request}, 2026.
+\end{thebibliography}
+
+\end{document}

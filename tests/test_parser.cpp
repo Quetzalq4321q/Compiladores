@@ -28,7 +28,7 @@ void testProgramaValidoMinimo() {
     lexer.analizar();
     assert(lexer.getErrores().empty());
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(parser.esAceptado());
@@ -55,7 +55,7 @@ void testProgramaInvalidoFaltaPuntoYComa() {
     Lexer lexer(codigo);
     lexer.analizar();
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(!parser.esAceptado());
@@ -85,7 +85,7 @@ void testProgramaInvalidoBloqueAbierto() {
     Lexer lexer(codigo);
     lexer.analizar();
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     parser.parsear();
 
     assert(!parser.esAceptado());
@@ -120,7 +120,7 @@ void testPalabraReservadaFunc() {
     }
     assert(tieneKwFunc);
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(parser.esAceptado());
@@ -156,7 +156,7 @@ void testEstructurasControl() {
     lexer.analizar();
     assert(lexer.getErrores().empty());
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(parser.esAceptado());
@@ -179,7 +179,7 @@ void testArreglosYDimensiones() {
     lexer.analizar();
     assert(lexer.getErrores().empty());
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(parser.esAceptado());
@@ -200,7 +200,7 @@ void testRecuperacionModoPanico() {
     Lexer lexer(codigo);
     lexer.analizar();
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
 
     assert(!parser.esAceptado());
@@ -231,7 +231,7 @@ void testEjecucionInterprete() {
     lexer.analizar();
     assert(lexer.getErrores().empty());
 
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
 
@@ -266,7 +266,7 @@ void testErrorRuntimeDivisionPorCero() {
 
     Lexer lexer(codigo);
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
 
@@ -302,7 +302,7 @@ void main() {
     Lexer lexer(codigo);
     lexer.analizar();
     assert(lexer.getErrores().empty());
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     assert(ast && ast->funciones.size() == 1);
@@ -334,7 +334,7 @@ void testIndicesDeLecturaEnAST() {
         return 0;
     })");
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     assert(ast->toTreeString().find("Indice [0]:") != string::npos);
@@ -346,7 +346,7 @@ void testIndicesDeLecturaEnAST() {
 void testDestinoInvalidoDeScanf() {
     Lexer lexer("void main() { int datos[2]; scanf(datos[2]); }");
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     Interpreter interprete(ast);
@@ -358,7 +358,7 @@ void testDestinoInvalidoDeScanf() {
 void testPrecedenciaLogicaYAsociatividad() {
     Lexer lexer("void main() { int a; a = 10 - 3 - 2; if (a > 0 || a < 0 && a > -2) { println(a); } return a; }");
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     auto bloque = ast->funcionPrincipal->bloque;
@@ -377,7 +377,7 @@ void testPrecedenciaLogicaYAsociatividad() {
 void testLlamadaCombinadaEnExpresion() {
     Lexer lexer("func int doble(int n) { return n * 2; } void main() { int a; a = -(func doble(2) + 3); println(a); return a; }");
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     auto asignacion = dynamic_pointer_cast<AssignNode>(ast->funcionPrincipal->bloque->comandos[0]);
@@ -393,7 +393,7 @@ void testLlamadaCombinadaEnExpresion() {
 void testMultiplesErroresSintacticos() {
     Lexer lexer("void main() { int a\n a = 1; println(a + ); return; }");
     lexer.analizar();
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(ast != nullptr);
     assert(!parser.esAceptado());
@@ -408,7 +408,7 @@ void testGrafoVisualDelAST() {
     Lexer lexer("func int doble(int n) { return n * 2; } void main() { int a[2]; a[1] = func doble(3); if (a[1] > 0) { println(\"a<&\", a[1]); } return a[1]; }");
     lexer.analizar();
     assert(lexer.getErrores().empty());
-    Parser parser(lexer.getTokens());
+    Parser parser(lexer.getTokens(), GramaticaLP::Extendida);
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     auto graph = ASTGraph::fromProgram(ast);
@@ -440,6 +440,79 @@ void testGrafoVisualDelAST() {
     assert(svg.find("<path d=") != string::npos);
 }
 
+void testGramaticaDelDocumento() {
+    const char* aceptados[] = {
+        "main() {}",
+        "int[2] llenar(int[2] a) { return a; } void mostrar() {} main() { func mostrar() }",
+        "int doble(int x) { return x * 2; } main() { int a; a = func doble(3 + 4); println(a, 1.5, \"ok\"); }",
+        "main() { int a; float b; char c; boolean d; a = -3; b = +a; d = !(a < 0) || a == -3 && b <= 0; }",
+        "main() { int[2][3] matriz; int a; a = 1; scanf(matriz[a][1 + 1]); println(matriz[1][2]); }",
+        "main() { int a; a = 1; while (a > 0) { a = a - 1; } if (a != 0) {} else {} return a; }",
+        "main() { if (1 < 2) {} }",
+    };
+    for (const char* fuente : aceptados) {
+        Lexer lexer(fuente);
+        lexer.analizar();
+        assert(lexer.getErrores().empty());
+        Parser parser(lexer.getTokens());
+        parser.parsear();
+        assert(parser.esAceptado());
+    }
+
+    const char* rechazados[] = {
+        "void main() {}",
+        "main() {} main() {}",
+        "func int f() { return 1; } main() {}",
+        "main() { string nombre; }",
+        "main() { bool bandera; }",
+        "main() { print(1); }",
+        "main() { int a[2]; }",
+        "main() { int a, b[2]; }",
+        "main() { int[2] a; a[0] = 2; }",
+        "main() { println(1 + 2); }",
+        "main() { println(); }",
+        "main() { scanf(); }",
+        "main() { return; }",
+        "main() { println(1); int a; }",
+        "main() { func f(); }",
+        "main() { int a; a = func f() + 2; }",
+        "main() { int a; a = (func f()); }",
+        "main() { return -(1 + 2); }",
+        "main() { return - -1; }",
+        "main() { if (1 < 2 < 3) {} }",
+        "main() { int[2] a; println(a[1 < 2]); }",
+        "main() { int[2] a; println(a[]); }",
+    };
+    for (const char* fuente : rechazados) {
+        Lexer lexer(fuente);
+        lexer.analizar();
+        assert(lexer.getErrores().empty());
+        Parser parser(lexer.getTokens());
+        auto ast = parser.parsear();
+        assert(!parser.esAceptado());
+        assert(!ast->toTreeString().empty());
+    }
+}
+
+void testArreglosDeclaradosEnElTipo() {
+    Lexer lexer(R"(main() {
+        int[2][3] tabla, copia;
+        int indice;
+        indice = 1;
+        scanf(tabla[indice][2], copia[0][0]);
+        println(tabla[1][2], copia[0][0]);
+        return indice;
+    })");
+    lexer.analizar();
+    Parser parser(lexer.getTokens());
+    auto ast = parser.parsear();
+    assert(parser.esAceptado());
+    Interpreter interprete(ast);
+    assert(interprete.ejecutar());
+    assert(interprete.getSalida() == "0 0\r\n");
+    assert(interprete.getCodigoRetorno() == 1);
+}
+
 int main() {
     cout << "\n=======================================================" << endl;
     cout << " SUITE DE PRUEBAS DEL ANALIZADOR SINTACTICO E INTERPRETE LP" << endl;
@@ -461,6 +534,8 @@ int main() {
     testLlamadaCombinadaEnExpresion();
     testMultiplesErroresSintacticos();
     testGrafoVisualDelAST();
+    testGramaticaDelDocumento();
+    testArreglosDeclaradosEnElTipo();
 
     cout << "\n=======================================================" << endl;
     cout << " [PASS] TODAS LAS PRUEBAS SINTACTICAS Y DE EJECUCION EXITOSAS" << endl;

@@ -41,6 +41,8 @@ flowchart TD
 
 `Parser` aplica descenso recursivo para reconocer funciones, `main`, declaraciones, sentencias y expresiones. Los métodos de expresiones implementan las prioridades de operadores. Al encontrar una discrepancia, registra línea, token, construcción esperada y mensaje. Los puntos de sincronización incluyen `;`, `}` y el comienzo reconocible de otra construcción. El parser puede construir un AST parcial ante errores.
 
+`GramaticaLP::Documento` aplica por defecto las producciones del documento LL(1). `GramaticaLP::Extendida` conserva las construcciones de entregas anteriores. La consola activa el segundo perfil con `--extendido` y WinAPI con el menú **Gramatica**. El [informe final](docs/Informe_Final_Compiladores_LP.pdf) reproduce la gramática completa e incluye la correspondencia con los métodos de `Parser`.
+
 `AST` representa cada producción relevante como un nodo y genera el árbol textual. `ASTGraph` dispone los hijos por profundidad, centra el padre sobre sus hijos y exporta SVG. `ASTGraphView` dibuja ese grafo en Windows y ofrece ajuste, desplazamiento, ampliación e inspección por nodo.
 
 ## Interpretación

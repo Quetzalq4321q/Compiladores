@@ -62,6 +62,7 @@ int main(int argc, char* argv[]) {
     string rutaArchivo = "";
     bool modoPruebas = false;
     bool soloAnalisis = false;
+    GramaticaLP gramatica = GramaticaLP::Documento;
 
     for (int i = 1; i < argc; ++i) {
         string arg = argv[i];
@@ -69,12 +70,15 @@ int main(int argc, char* argv[]) {
             modoPruebas = true;
         } else if (arg == "--no-run") {
             soloAnalisis = true;
+        } else if (arg == "--extendido") {
+            gramatica = GramaticaLP::Extendida;
         } else if (arg == "--help" || arg == "-h") {
             cout << "Uso: compilador_lp [opciones] [archivo_fuente]\n" << endl;
             cout << "Opciones:" << endl;
             cout << "  -h, --help    Muestra esta ayuda" << endl;
             cout << "  -t, --test    Ejecuta las pruebas unitarias incorporadas" << endl;
             cout << "  --no-run      Analiza la fuente sin interpretarla" << endl;
+            cout << "  --extendido   Admite las extensiones de las entregas previas" << endl;
             cout << "\nFormatos soportados: .lp, .txt (.docx y .pdf en Windows)" << endl;
             cout << "Por defecto procesa 'input/ejemplo.lp' si no se especifica archivo.\n" << endl;
             return 0;
@@ -89,19 +93,20 @@ int main(int argc, char* argv[]) {
     if (modoPruebas) {
         cout << "\033[1;33m[*] Ejecutando suite de pruebas unitarias integradas...\033[0m\n" << endl;
         string codigoPrueba =
-            "func int doble(int x) {\n"
+            "int doble(int x) {\n"
             "    return x * 2;\n"
             "}\n"
-            "void main() {\n"
-            "    int edad;\n"
+            "main() {\n"
+            "    int edad, resultado;\n"
             "    edad = 20;\n"
-            "    println(\"Edad:\", edad, \"Doble:\", func doble(edad));\n"
+            "    resultado = func doble(edad);\n"
+            "    println(\"Edad:\", edad, \"Doble:\", resultado);\n"
             "}";
 
         Lexer lex(codigoPrueba);
         lex.analizar();
 
-        Parser parser(lex.getTokens());
+        Parser parser(lex.getTokens(), gramatica);
         auto ast = parser.parsear();
 
         if (lex.getErrores().empty() && parser.esAceptado()) {
@@ -127,7 +132,7 @@ int main(int argc, char* argv[]) {
         } else {
             cout << "[INFO] Usando programa fuente de ejemplo oficial integrado:\n" << endl;
             fuente =
-                "void main() {\n"
+                "main() {\n"
                 "    int edad;\n"
                 "    float promedio;\n"
                 "    edad = 20;\n"
@@ -187,7 +192,7 @@ int main(int argc, char* argv[]) {
 
     /* Ejecutar Analisis Sintactico por Descenso Recursivo */
     cout << "\033[1;35m[*] Ejecutando Analizador Sintactico (Parser) y construyendo AST...\033[0m\n" << endl;
-    Parser parser(tokens);
+    Parser parser(tokens, gramatica);
     auto ast = parser.parsear();
     bool sintaxisValida = parser.esAceptado();
     const auto& errSintacticos = parser.getErrores();
@@ -196,6 +201,8 @@ int main(int argc, char* argv[]) {
     string strSVG = ASTGraph::fromProgram(ast).toSVG();
     string strSintactico = ErrorHandler::generarReporteSintactico(sintaxisValida, errSintacticos);
     string strDiagCompleto = ErrorHandler::generarReporteDiagnosticoCompleto(errores, sintaxisValida, errSintacticos);
+    strDiagCompleto.insert(0, gramatica == GramaticaLP::Documento ? "Gramatica: documento LP\r\n" :
+                                                             "Gramatica: extendida\r\n");
 
     /* Mostrar Arbol Sintactico (AST) en consola */
     cout << "\033[1;32m" << strAST << "\033[0m" << endl;

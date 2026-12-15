@@ -2,7 +2,7 @@
 
 Analizador léxico y sintáctico para programas LP, con construcción de un árbol de sintaxis abstracta (AST), diagnósticos y ejecución básica mediante intérprete. El ejecutable de consola procesa un archivo `.lp` de principio a fin; en Windows también hay una interfaz gráfica.
 
-El [informe técnico final](docs/INFORME_FINAL.md) explica el proceso completo, las pruebas y el alcance de cada fase. También está disponible en [Word](docs/Informe_Final_Compiladores_LP.docx). Para operar la interfaz, consulte el [manual de usuario](MANUAL_USUARIO.md).
+El [informe técnico final de Papichulko Team (PDF)](docs/Informe_Final_Compiladores_LP.pdf) documenta el historial, la gramática LL(1), la implementación y las pruebas. El [índice de la entrega](docs/INFORME_FINAL.md) enlaza las fuentes LaTeX y los ejemplos. Para operar la interfaz, consulte el [manual de usuario](MANUAL_USUARIO.md).
 
 ## Organización del código
 
@@ -43,8 +43,9 @@ En Windows, los binarios se llaman `Compiladores.exe` (interfaz), `compilador_lp
 ## Uso
 
 ```text
-./build/compilador_lp --no-run tests/entregable2_integral.lp
-./build/compilador_lp tests/entregable2_integral.lp
+./build/compilador_lp --no-run tests/gramatica_documento_integral.lp
+./build/compilador_lp tests/gramatica_documento_integral.lp
+./build/compilador_lp --extendido tests/entregable2_integral.lp
 ```
 
 En Windows con Ninja y MinGW, use `.\build\compilador_lp.exe`. `--no-run` analiza y genera reportes sin ejecutar el programa. Si se omite la ruta, la consola busca `input/ejemplo.lp` y usa un ejemplo interno cuando ese archivo falta. Los reportes se guardan en `output/` del directorio de trabajo. `ejecucion.txt` identifica el resultado del intérprete o el motivo por el que se omitió la ejecución. La consola devuelve `0` si el proceso fue correcto, `1` ante errores de entrada o argumentos, `2` ante errores del programa y `3` si falla la escritura de los reportes.
@@ -72,26 +73,26 @@ Compose monta `input/` para la entrada y `output/` para los reportes. La compila
 
 ## Sintaxis implementada
 
-El programa contiene declaraciones de funciones opcionales y un bloque `main`. Las llamadas usan `func`; las declaraciones también pueden llevar ese prefijo. Se admiten tipos `int`, `float`, `char`, `boolean` y `string`, además de `void` para retorno; las variables y los parámetros tienen tipos básicos y pueden declarar dimensiones de arreglo. Las sentencias admitidas son asignación, llamada, `scanf`, `println`, `if` con `else` opcional, `while` y `return` con expresión. Los bloques se delimitan con llaves y las sentencias indicadas terminan en punto y coma.
+El perfil predeterminado **Documento LP** usa la gramática de la cátedra. El programa contiene declaraciones opcionales de funciones antes de `main()`, que se escribe sin tipo. `func` introduce llamadas. Las llamadas autónomas se escriben sin punto y coma. Los tipos básicos son `int`, `float`, `char` y `boolean`, con `void` para el retorno de funciones. Las dimensiones de arreglo se indican en el tipo, por ejemplo `int[2] datos;`. Las declaraciones locales se ubican al comienzo del bloque.
 
-De mayor a menor precedencia, las expresiones admiten paréntesis, `!` y signos unarios `+`/`-`; multiplicación, división y módulo; suma y resta; comparación; `&&`; y `||`. Los operadores binarios repetibles se agrupan de izquierda a derecha. La comparación admite una operación por nivel, conforme a la producción actual de la gramática. `println` acepta una lista de expresiones; `scanf` acepta identificadores con índices de arreglo opcionales.
+La asignación recibe un identificador simple y un complemento que puede ser una expresión o una llamada completa. `println` recibe identificadores con índices opcionales, constantes numéricas o texto. `scanf` recibe identificadores con índices opcionales. También se admiten `if` con `else` opcional, `while` y `return` con expresión. Los signos unarios `+` y `-` preceden un término. Los niveles binarios, de mayor a menor prioridad, son `* / %`, `+ -`, comparación, `&&` y `||`. La comparación admite una operación por nivel.
 
 Ejemplo mínimo:
 
 ```lp
-func int doble(int n) {
+int doble(int n) {
     return n * 2;
 }
 
-void main() {
+main() {
     int valor;
     valor = func doble(3 + 4);
-    println("Resultado:", valor + 1);
+    println("Resultado:", valor);
     return valor;
 }
 ```
 
-`tests/entregable2_integral.lp` añade lectura, arreglo multidimensional, condicional, ciclo y operadores con distinta precedencia. Los archivos `tests/entregable2_invalido_*.lp` verifican rechazo y recuperación de errores. El reporte sintáctico incluye línea aproximada, token encontrado, construcción esperada y descripción. El AST se muestra como grafo nativo en Windows y se exporta como SVG en todas las plataformas.
+`tests/gramatica_documento_integral.lp` añade lectura, arreglo multidimensional, condicional y ciclo. Para los ejemplos históricos de los entregables 1 y 2, use `--extendido` en consola o **Gramatica → Extendida** en Windows. Ese perfil admite `void main()`, declaraciones con prefijo `func`, `string`, alias léxicos y las extensiones históricas de expresiones e índices. El reporte sintáctico incluye línea, token encontrado, construcción esperada y descripción.
 
 ## Limitaciones conocidas
 

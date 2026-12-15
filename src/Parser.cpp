@@ -4,8 +4,8 @@
 
 using namespace std;
 
-Parser::Parser(const vector<Token>& tokens)
-    : tokens(tokens), pos(0), astRaiz(nullptr) {}
+Parser::Parser(const vector<Token>& tokens, GramaticaLP gramatica)
+    : tokens(tokens), gramatica(gramatica), pos(0), astRaiz(nullptr) {}
 
 /* Token actual o EOF si se llego al final */
 Token Parser::actual() const {
@@ -78,7 +78,7 @@ bool Parser::esTipoBase(LexTokenType t) const {
            t == LexTokenType::KW_FLOAT ||
            t == LexTokenType::KW_CHAR ||
            t == LexTokenType::KW_BOOLEAN ||
-           t == LexTokenType::KW_STRING;
+           (gramatica == GramaticaLP::Extendida && t == LexTokenType::KW_STRING);
 }
 
 bool Parser::esInicioComando(LexTokenType t) const {
@@ -114,7 +114,7 @@ string Parser::getReporteErrores() const {
     ostringstream ss;
     ss << "=== REPORTE DE ANALISIS SINTACTICO (LP) ===\r\n";
     if (errores.empty()) {
-        ss << "[ESTADO]: PROGRAMA ACEPTADO. Estructura sintactica 100% valida.\r\n";
+        ss << "[ESTADO]: PROGRAMA ACEPTADO. El parser no detecto errores.\r\n";
         return ss.str();
     }
 
@@ -159,7 +159,7 @@ shared_ptr<ProgramNode> Parser::parsePrograma() {
 void Parser::parseListaFunciones(vector<shared_ptr<FunctionDeclNode>>& lista) {
     while (!esFin()) {
         /* Si empieza con 'func' es una declaracion de funcion con prefijo */
-        if (verificar(LexTokenType::KW_FUNC)) {
+        if (gramatica == GramaticaLP::Extendida && verificar(LexTokenType::KW_FUNC)) {
             auto fn = parseDeclaracionFuncion();
             if (fn) lista.push_back(fn);
             continue;
@@ -176,12 +176,8 @@ void Parser::parseListaFunciones(vector<shared_ptr<FunctionDeclNode>>& lista) {
                 /* Es la funcion principal */
                 break;
             }
-            if (sig.tipo == LexTokenType::ID) {
-                /* Es una declaracion de funcion */
-                auto fn = parseDeclaracionFuncion();
-                if (fn) lista.push_back(fn);
-                continue;
-            }
+            lista.push_back(parseDeclaracionFuncion());
+            continue;
         } else if (verificar(LexTokenType::KW_MAIN) || actual().lexema == "main") {
             /* main sin tipo explícito */
             break;
@@ -196,11 +192,9 @@ void Parser::parseListaFunciones(vector<shared_ptr<FunctionDeclNode>>& lista) {
 shared_ptr<FunctionDeclNode> Parser::parseDeclaracionFuncion() {
     int lin = actual().linea;
 
-    /* Admite prefijo opcional 'func' para compatibilidad extendida */
-    coincidir(LexTokenType::KW_FUNC);
-
     string tipoRet = "void";
-    if (verificar(LexTokenType::KW_VOID) || esTipoBase(actual().tipo)) {
+    const bool prefijoOpcional = gramatica == GramaticaLP::Extendida && coincidir(LexTokenType::KW_FUNC);
+    if (!prefijoOpcional || verificar(LexTokenType::KW_VOID) || esTipoBase(actual().tipo)) {
         tipoRet = parseTipoRetorno();
     }
 
@@ -235,8 +229,14 @@ string Parser::parseTipoBase() {
     if (coincidir(LexTokenType::KW_INT))     return "int";
     if (coincidir(LexTokenType::KW_FLOAT))   return "float";
     if (coincidir(LexTokenType::KW_CHAR))    return "char";
-    if (coincidir(LexTokenType::KW_BOOLEAN)) return "boolean";
-    if (coincidir(LexTokenType::KW_STRING))  return "string";
+    if (verificar(LexTokenType::KW_BOOLEAN)) {
+        if (gramatica == GramaticaLP::Documento && actual().lexema != "boolean") {
+            reportarError("La gramatica del documento exige 'boolean'", "boolean");
+        }
+        pos++;
+        return "boolean";
+    }
+    if (gramatica == GramaticaLP::Extendida && coincidir(LexTokenType::KW_STRING)) return "string";
 
     reportarError("tipo de dato base ('int', 'float', 'char', 'boolean')", "TIPO_BASE");
     return "desconocido";
@@ -273,15 +273,16 @@ void Parser::parseListaParametros(vector<FunctionDeclNode::Parametro>& params) {
     }
 }
 
-/* PRINCIPAL -> [TIPO_RETORNO] main ( ) BLOQUE */
+/* PRINCIPAL -> main ( ) BLOQUE */
 shared_ptr<FunctionDeclNode> Parser::parsePrincipal() {
     int lin = actual().linea;
     string tipoRet = "void";
 
-    if (verificar(LexTokenType::KW_VOID)) {
-        consumir(LexTokenType::KW_VOID, "'void'");
-    } else if (esTipoBase(actual().tipo)) {
-        tipoRet = parseTipo();
+    if (verificar(LexTokenType::KW_VOID) || esTipoBase(actual().tipo)) {
+        if (gramatica == GramaticaLP::Documento) {
+            reportarError("La funcion principal se declara sin tipo de retorno", "main");
+        }
+        tipoRet = parseTipoRetorno();
     }
 
     if (verificar(LexTokenType::KW_MAIN)) {
@@ -324,7 +325,7 @@ void Parser::parseListaVariables(vector<shared_ptr<VarDeclNode>>& vars) {
         string t = parseTipo();
 
         Token idTok = consumir(LexTokenType::ID, "identificador en la declaracion de variable");
-        string dimId = parseDimension();
+        string dimId = gramatica == GramaticaLP::Extendida ? parseDimension() : "";
         vector<string> nombres;
         nombres.push_back(idTok.lexema + dimId);
 
@@ -342,11 +343,11 @@ void Parser::parseListaVariables(vector<shared_ptr<VarDeclNode>>& vars) {
     }
 }
 
-/* LISTA_ID -> , id DIMENSION LISTA_ID | ε */
+/* LISTA_ID -> , id LISTA_ID | ε */
 void Parser::parseListaId(vector<string>& ids) {
     while (coincidir(LexTokenType::COMMA)) {
         Token idTok = consumir(LexTokenType::ID, "identificador tras coma en declaracion");
-        string dimId = parseDimension();
+        string dimId = gramatica == GramaticaLP::Extendida ? parseDimension() : "";
         ids.push_back(idTok.lexema + dimId);
     }
 }
@@ -393,7 +394,7 @@ shared_ptr<ASTNode> Parser::parseComando() {
     }
     if (t == LexTokenType::KW_FUNC) {
         auto fn = parseFuncion();
-        coincidir(LexTokenType::SEMICOLON); /* Tolerar ';' opcional en llamada como comando */
+        if (gramatica == GramaticaLP::Extendida) coincidir(LexTokenType::SEMICOLON);
         return fn;
     }
     if (t == LexTokenType::ID) {
@@ -444,7 +445,7 @@ vector<shared_ptr<ExprNode>> Parser::parseDimension2() {
     vector<shared_ptr<ExprNode>> indices;
     while (coincidir(LexTokenType::LBRACKET)) {
         auto expr = parseExpresionAditiva();
-        indices.push_back(expr);
+        if (expr) indices.push_back(expr);
         consumir(LexTokenType::RBRACKET, "']' al cerrar dimension de acceso");
     }
     return indices;
@@ -455,6 +456,9 @@ shared_ptr<PrintlnNode> Parser::parseEscritura() {
     int lin = actual().linea;
     auto node = make_shared<PrintlnNode>(lin);
 
+    if (gramatica == GramaticaLP::Documento && actual().lexema != "println") {
+        reportarError("La gramatica del documento exige 'println'", "println");
+    }
     consumir(LexTokenType::KW_PRINTLN, "'println'");
     consumir(LexTokenType::LPAREN, "'(' tras 'println'");
 
@@ -468,9 +472,11 @@ shared_ptr<PrintlnNode> Parser::parseEscritura() {
     return node;
 }
 
-/* Cada termino de println admite una expresion completa. */
+/* TERMINO_ESCRITURA -> id DIMENSION2 | CONSTANTE | texto */
 shared_ptr<ExprNode> Parser::parseTerminoEscritura() {
-    return parseExpresion();
+    if (gramatica == GramaticaLP::Extendida) return parseExpresion();
+    if (verificar(LexTokenType::TEXTO)) return parseTexto();
+    return parseTermino();
 }
 
 /* NUEVO_TERMINO_ESCRITURA -> , TERMINO_ESCRITURA NUEVO_TERMINO_ESCRITURA | ε */
@@ -518,13 +524,16 @@ shared_ptr<WhileNode> Parser::parseMientras() {
     return make_shared<WhileNode>(cond, bloque, lin);
 }
 
-/* ASIGNACION -> id [DIMENSION2] = COMPLEMENTO ; */
+/* ASIGNACION -> id = COMPLEMENTO ; */
 shared_ptr<AssignNode> Parser::parseAsignacion() {
     int lin = actual().linea;
     Token idTok = consumir(LexTokenType::ID, "identificador de variable a asignar");
 
     auto node = make_shared<AssignNode>(idTok.lexema, nullptr, lin);
     if (verificar(LexTokenType::LBRACKET)) {
+        if (gramatica == GramaticaLP::Documento) {
+            reportarError("La asignacion de la gramatica del documento exige un identificador sin indices", "=");
+        }
         node->indices = parseDimension2();
     }
 
@@ -542,8 +551,9 @@ shared_ptr<AssignNode> Parser::parseAsignacion() {
     return node;
 }
 
-/* Una llamada es un factor y puede combinarse con los demas operadores. */
+/* COMPLEMENTO -> EXPRESION | FUNCION */
 shared_ptr<ExprNode> Parser::parseComplemento() {
+    if (gramatica == GramaticaLP::Documento && verificar(LexTokenType::KW_FUNC)) return parseFuncion();
     return parseExpresion();
 }
 
@@ -708,10 +718,7 @@ shared_ptr<ExprNode> Parser::parseFactor() {
     }
 
     /* Cadena de texto */
-    if (verificar(LexTokenType::TEXTO)) {
-        Token tok = consumir(LexTokenType::TEXTO, "cadena de texto");
-        return make_shared<LiteralNode>(tok.lexema, "texto", lin);
-    }
+    if (verificar(LexTokenType::TEXTO)) return parseTexto();
 
     /* Expresion entre parentesis: ( EXPRESION ) */
     if (coincidir(LexTokenType::LPAREN)) {
@@ -720,18 +727,21 @@ shared_ptr<ExprNode> Parser::parseFactor() {
         return expr;
     }
 
-    /* Llamada a funcion con func dentro de una expresion */
-    if (verificar(LexTokenType::KW_FUNC)) {
+    if (gramatica == GramaticaLP::Extendida && verificar(LexTokenType::KW_FUNC)) {
         return parseFuncion();
     }
 
-    /* Los signos unarios preceden cualquier factor, incluido parentesis o llamada. */
     string signo = parseSigno();
     if (!signo.empty()) {
-        auto operando = parseFactor();
+        auto operando = gramatica == GramaticaLP::Extendida ? parseFactor() : parseTermino();
         return make_shared<UnaryOpNode>(signo, operando, lin);
     }
     return parseTermino();
+}
+
+shared_ptr<LiteralNode> Parser::parseTexto() {
+    Token tok = consumir(LexTokenType::TEXTO, "constante de texto");
+    return make_shared<LiteralNode>(tok.lexema, "texto", tok.linea);
 }
 
 /* TERMINO -> id DIMENSION2 | CONSTANTE */

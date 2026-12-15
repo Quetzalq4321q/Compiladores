@@ -13,6 +13,8 @@ La aplicación tiene seis pestañas: código fuente, consola de ejecución, secu
 3. En **AST Gráfico**, la raíz aparece arriba y sus hijos forman niveles debajo. Las tarjetas representan funciones, bloques, sentencias, expresiones y valores. La vista inicial muestra el árbol completo. Use `Ctrl` más rueda para ampliar alrededor del puntero; las barras permiten recorrer el árbol ampliado. Señale un nodo para leer su nombre y línea. Pulse **Ajustar AST** o haga doble clic en el grafo para volver a la vista completa.
 4. Pulse **Ejecutar LP** para interpretar un programa aceptado y consultar su salida en **Consola de Ejecución**.
 
+El menú **Gramatica** viene configurado en **Documento LP**. Seleccione **Extendida** para abrir los ejemplos históricos que usan `void main()` o expresiones dentro de `println`. Después de cambiar de perfil, vuelva a analizar la fuente.
+
 Los botones **Ejemplo OK** y **Ejemplo Error** cargan programas de demostración. **Limpiar** vacía el editor y los paneles. La representación gráfica no requiere instalar Graphviz.
 
 ## Archivos de salida
@@ -33,8 +35,9 @@ La aplicación guarda reportes en `output/`. En el ZIP portátil esa carpeta est
 Desde una terminal situada en la carpeta del ZIP:
 
 ```text
-compilador_lp.exe --no-run tests\entregable2_integral.lp
-compilador_lp.exe tests\entregable2_integral.lp
+compilador_lp.exe --no-run tests\gramatica_documento_integral.lp
+compilador_lp.exe tests\gramatica_documento_integral.lp
+compilador_lp.exe --extendido tests\entregable2_integral.lp
 ```
 
 `--no-run` realiza el análisis y genera `ast.svg` sin ejecutar el programa. Si no se indica un archivo, la consola usa `input/ejemplo.lp`. El código de salida es 0 para proceso correcto, 1 para error de entrada, 2 para error del programa y 3 si falla la escritura de reportes.

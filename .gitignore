@@ -60,8 +60,8 @@ output/ast.svg
 # ==========================
 
 *.pdf
+!/docs/Informe_Final_Compiladores_LP.pdf
 *.docx
-!/docs/Informe_Final_Compiladores_LP.docx
 
 # ==========================
 # Distribucion / Releases
