@@ -3,8 +3,33 @@
 #include <iostream>
 #include <cmath>
 #include <iomanip>
+#include <limits>
+#include <stdexcept>
 
 using namespace std;
+
+namespace {
+RuntimeValue convertirAFloat(const RuntimeValue& valor, bool destinoFloat) {
+    if (destinoFloat && valor.tipo == RuntimeType::VAL_INT) return RuntimeValue::makeFloat(valor.toFloat());
+    return valor;
+}
+
+RuntimeValue ceroDelTipo(const RuntimeValue& destino) {
+    switch (destino.tipo) {
+        case RuntimeType::VAL_FLOAT: return RuntimeValue::makeFloat(0);
+        case RuntimeType::VAL_BOOLEAN: return RuntimeValue::makeBool(false);
+        case RuntimeType::VAL_CHAR: return RuntimeValue::makeChar('\0');
+        case RuntimeType::VAL_STRING: return RuntimeValue::makeString("");
+        case RuntimeType::VAL_ARRAY: {
+            RuntimeValue arreglo = RuntimeValue::makeArray(0, RuntimeValue::makeVoid());
+            arreglo.arreglo.reserve(destino.arreglo.size());
+            for (const auto& elemento : destino.arreglo) arreglo.arreglo.push_back(ceroDelTipo(elemento));
+            return arreglo;
+        }
+        default: return RuntimeValue::makeInt(0);
+    }
+}
+}
 
 /* ==========================================================
    Implementacion de RuntimeValue
@@ -108,6 +133,7 @@ double RuntimeValue::toFloat() const {
     if (tipo == RuntimeType::VAL_FLOAT) return valorFloat;
     if (tipo == RuntimeType::VAL_INT) return static_cast<double>(valorInt);
     if (tipo == RuntimeType::VAL_BOOLEAN) return valorBool ? 1.0 : 0.0;
+    if (tipo == RuntimeType::VAL_CHAR) return static_cast<unsigned char>(valorChar);
     return 0.0;
 }
 
@@ -137,7 +163,7 @@ void Environment::definir(const string& nombre, const RuntimeValue& valor) {
 bool Environment::asignar(const string& nombre, const RuntimeValue& valor) {
     auto it = variables.find(nombre);
     if (it != variables.end()) {
-        it->second = valor;
+        it->second = convertirAFloat(valor, it->second.tipo == RuntimeType::VAL_FLOAT);
         return true;
     }
     if (padre) {
@@ -321,29 +347,32 @@ void Interpreter::ejecutarVariables(const vector<shared_ptr<VarDeclNode>>& vars,
                 env->definir(nombreLimpio, valorPorDefecto(decl->tipo));
             } else {
                 /* Arreglo con dimensiones */
-                vector<int> dims;
+                vector<size_t> dims;
                 size_t p = inicioDim;
                 while (p < declarador.size() && declarador[p] == '[') {
                     size_t fin = declarador.find(']', p);
                     if (fin != string::npos) {
                         string tamStr = declarador.substr(p + 1, fin - p - 1);
-                        try {
-                            dims.push_back(stoi(tamStr));
-                        } catch (...) {
-                            dims.push_back(10);
+                        const auto tam = stoull(tamStr);
+                        if (tam == 0 || tam > std::numeric_limits<size_t>::max()) {
+                            throw runtime_error("Dimension fuera de rango para '" + nombreLimpio + "'");
                         }
+                        dims.push_back(static_cast<size_t>(tam));
                         p = fin + 1;
                     } else break;
                 }
 
                 /* Construir estructura multidimensional */
                 RuntimeValue defVal = valorPorDefecto(decl->tipo);
-                if (dims.empty()) dims.push_back(10);
-
-                RuntimeValue arrVal = RuntimeValue::makeArray(dims.back(), defVal);
-                for (int d = static_cast<int>(dims.size()) - 2; d >= 0; --d) {
-                    arrVal = RuntimeValue::makeArray(dims[d], arrVal);
+                size_t nodos = 1;
+                for (auto d = dims.rbegin(); d != dims.rend(); ++d) {
+                    if (nodos > (MAX_PASOS - 1) / *d) {
+                        throw runtime_error("Arreglo demasiado grande para interpretar: '" + nombreLimpio + "'");
+                    }
+                    nodos = 1 + nodos * *d;
                 }
+                RuntimeValue arrVal = defVal;
+                for (auto d = dims.rbegin(); d != dims.rend(); ++d) arrVal = RuntimeValue::makeArray(*d, arrVal);
                 env->definir(nombreLimpio, arrVal);
             }
         }
@@ -384,18 +413,18 @@ RuntimeValue Interpreter::ejecutarComando(shared_ptr<ASTNode> cmd, shared_ptr<En
 
 void Interpreter::ejecutarAsignacion(shared_ptr<AssignNode> asign, shared_ptr<Environment> env) {
     RuntimeValue val = evaluarExpresion(asign->expresion, env);
-    if (!escribirDestino(asign->id, asign->indices, val, asign->linea, env) && asign->indices.empty()) {
+    if (!escribirDestino(asign->id, asign->indices, &val, asign->linea, env) && asign->indices.empty()) {
         env->definir(asign->id, val);
     }
 }
 
 bool Interpreter::escribirDestino(const string& nombre, const vector<shared_ptr<ExprNode>>& indices,
-                                  const RuntimeValue& valor, int linea, shared_ptr<Environment> env) {
-    if (indices.empty()) return env->asignar(nombre, valor);
+                                  const RuntimeValue* valor, int linea, shared_ptr<Environment> env) {
+    if (indices.empty() && valor) return env->asignar(nombre, *valor);
 
     RuntimeValue arreglo;
     if (!env->obtener(nombre, arreglo)) {
-        reportarErrorRuntime("Variable de arreglo no declarada: '" + nombre + "'", linea);
+        reportarErrorRuntime("Destino no declarado: '" + nombre + "'", linea);
         return false;
     }
 
@@ -413,7 +442,7 @@ bool Interpreter::escribirDestino(const string& nombre, const vector<shared_ptr<
         }
         destino = &destino->arreglo[posicion];
     }
-    *destino = valor;
+    *destino = valor ? convertirAFloat(*valor, destino->tipo == RuntimeType::VAL_FLOAT) : ceroDelTipo(*destino);
     return env->asignar(nombre, arreglo);
 }
 
@@ -445,13 +474,7 @@ void Interpreter::ejecutarPrintln(shared_ptr<PrintlnNode> printNode, shared_ptr<
 
 void Interpreter::ejecutarScanf(shared_ptr<ScanfNode> scanfNode, shared_ptr<Environment> env) {
     for (const auto& term : scanfNode->terminos) {
-        /* La entrada simulada escribe cero en cada destino. */
-        if (!escribirDestino(term.id, term.dimensiones, RuntimeValue::makeInt(0), scanfNode->linea, env)) {
-            if (term.dimensiones.empty()) {
-                reportarErrorRuntime("Destino de scanf no declarado: '" + term.id + "'", scanfNode->linea);
-            }
-            return;
-        }
+        if (!escribirDestino(term.id, term.dimensiones, nullptr, term.linea, env)) return;
     }
 }
 
@@ -504,7 +527,15 @@ RuntimeValue Interpreter::evaluarLiteral(shared_ptr<LiteralNode> lit) {
         return RuntimeValue::makeString(s);
     }
     if (lit->tipoDato == "char") {
-        char c = lit->valor.empty() ? '\0' : lit->valor[0];
+        const bool entreComillas = lit->valor.size() >= 3 && lit->valor.front() == '\'';
+        char c = lit->valor.empty() ? '\0' : lit->valor[entreComillas ? 1 : 0];
+        if (entreComillas && c == '\\' && lit->valor.size() == 4) {
+            c = lit->valor[2];
+            if (c == 'n') c = '\n';
+            else if (c == 'r') c = '\r';
+            else if (c == 't') c = '\t';
+            else if (c == '0') c = '\0';
+        }
         return RuntimeValue::makeChar(c);
     }
     if (lit->tipoDato == "boolean") {
@@ -584,6 +615,11 @@ RuntimeValue Interpreter::evaluarOpBinaria(shared_ptr<BinaryOpNode> binOp, share
         return RuntimeValue::makeInt(izq.toInt() / der.toInt());
     }
     if (op == "%") {
+        if (esFloat) {
+            if (der.toFloat() != 0.0) return RuntimeValue::makeFloat(fmod(izq.toFloat(), der.toFloat()));
+            reportarErrorRuntime("Operacion modulo (%) por cero", binOp->linea);
+            return RuntimeValue::makeFloat(0);
+        }
         long long divisor = der.toInt();
         if (divisor == 0) {
             reportarErrorRuntime("Operacion modulo (%) por cero", binOp->linea);
@@ -639,7 +675,7 @@ RuntimeValue Interpreter::invocarFuncion(const string& nombre, const vector<Runt
     for (size_t i = 0; i < declFn->parametros.size(); ++i) {
         string nomParam = declFn->parametros[i].nombre;
         RuntimeValue valArg = (i < args.size()) ? args[i] : valorPorDefecto(declFn->parametros[i].tipo);
-        envFn->definir(nomParam, valArg);
+        envFn->definir(nomParam, convertirAFloat(valArg, declFn->parametros[i].tipo == "float"));
     }
 
     try {
@@ -647,7 +683,7 @@ RuntimeValue Interpreter::invocarFuncion(const string& nombre, const vector<Runt
             ejecutarBloque(declFn->bloque, envFn);
         }
     } catch (const ReturnException& ret) {
-        return ret.valor;
+        return convertirAFloat(ret.valor, declFn->tipoRetorno == "float");
     }
 
     return RuntimeValue::makeVoid();

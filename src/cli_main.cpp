@@ -15,6 +15,7 @@
 #include "AST.h"
 #include "ASTGraph.h"
 #include "Parser.h"
+#include "SemanticAnalyzer.h"
 #include "Interpreter.h"
 
 using namespace std;
@@ -77,7 +78,7 @@ int main(int argc, char* argv[]) {
             cout << "Opciones:" << endl;
             cout << "  -h, --help    Muestra esta ayuda" << endl;
             cout << "  -t, --test    Ejecuta las pruebas unitarias incorporadas" << endl;
-            cout << "  --no-run      Analiza la fuente sin interpretarla" << endl;
+            cout << "  --no-run      Ejecuta el analisis lexico, sintactico y semantico" << endl;
             cout << "  --extendido   Admite las extensiones de las entregas previas" << endl;
             cout << "\nFormatos soportados: .lp, .txt (.docx y .pdf en Windows)" << endl;
             cout << "Por defecto procesa 'input/ejemplo.lp' si no se especifica archivo.\n" << endl;
@@ -109,8 +110,9 @@ int main(int argc, char* argv[]) {
         Parser parser(lex.getTokens(), gramatica);
         auto ast = parser.parsear();
 
-        if (lex.getErrores().empty() && parser.esAceptado()) {
-            cout << "\033[1;32m[PASS] Programa valido aceptado exitosamente por el Parser.\033[0m" << endl;
+        SemanticAnalyzer semantica;
+        if (lex.getErrores().empty() && parser.esAceptado() && semantica.analizar(*ast)) {
+            cout << "\033[1;32m[PASS] Analisis lexico, sintactico y semantico superado.\033[0m" << endl;
             Interpreter interp(ast);
             if (interp.ejecutar()) {
                 cout << "\033[1;32m[PASS] Interprete ejecuto el programa correctamente:\033[0m" << endl;
@@ -184,7 +186,6 @@ int main(int argc, char* argv[]) {
 
     string strTokens  = ErrorHandler::generarReporteTokens(tokens, lexer.getSalidaPorLineas());
     string strTabla   = ErrorHandler::generarReporteTablaSimbolos(tabla);
-    string strErrores = ErrorHandler::generarReporteErrores(errores);
 
     /* Mostrar secuencia de tokens en consola */
     cout << "\033[1;36m" << strTokens << "\033[0m" << endl;
@@ -196,11 +197,15 @@ int main(int argc, char* argv[]) {
     auto ast = parser.parsear();
     bool sintaxisValida = parser.esAceptado();
     const auto& errSintacticos = parser.getErrores();
+    SemanticAnalyzer semantica;
+    const bool programaAceptado = errores.empty() && sintaxisValida && semantica.analizar(*ast);
 
     string strAST = ast ? ast->toTreeString() : "(AST no disponible debido a errores sintacticos criticos)\r\n";
     string strSVG = ASTGraph::fromProgram(ast).toSVG();
     string strSintactico = ErrorHandler::generarReporteSintactico(sintaxisValida, errSintacticos);
     string strDiagCompleto = ErrorHandler::generarReporteDiagnosticoCompleto(errores, sintaxisValida, errSintacticos);
+    const string strSemantica = semantica.reporteDiagnostico();
+    strDiagCompleto += strSemantica;
     strDiagCompleto.insert(0, gramatica == GramaticaLP::Documento ? "Gramatica: documento LP\r\n" :
                                                              "Gramatica: extendida\r\n");
 
@@ -209,8 +214,8 @@ int main(int argc, char* argv[]) {
 
     /* Mostrar Diagnostico Sintactico */
     if (sintaxisValida && errores.empty()) {
-        cout << "\033[1;32m[OK] PROGRAMA ACEPTADO: Sin errores lexicos ni sintacticos.\033[0m\n" << endl;
-        cout << "\033[1;32m" << strSintactico << "\033[0m" << endl;
+        cout << "[OK] Analisis lexico y sintactico superado.\n" << strSemantica << endl;
+        cout << (programaAceptado ? "[OK] PROGRAMA ACEPTADO" : "[ERROR] PROGRAMA RECHAZADO") << endl;
     } else {
         cout << "\033[1;31m[ERROR] PROGRAMA RECHAZADO: Se detectaron fallas estructurales.\033[0m\n" << endl;
         cout << "\033[1;31m" << strSintactico << "\033[0m" << endl;
@@ -218,9 +223,9 @@ int main(int argc, char* argv[]) {
 
     string strEjecucion = "Ejecucion omitida: el programa tiene errores de analisis.\n";
     bool ejecucionCorrecta = true;
-    if (sintaxisValida && errores.empty() && soloAnalisis) {
+    if (programaAceptado && soloAnalisis) {
         strEjecucion = "Ejecucion omitida: se solicito --no-run.\n";
-    } else if (sintaxisValida && errores.empty()) {
+    } else if (programaAceptado) {
         cout << "\033[1;36m===================================================================" << endl;
         cout << " EJECUCION EN TIEMPO REAL (INTERPRETE DEL LENGUAJE LP)" << endl;
         cout << "===================================================================\033[0m\n" << endl;
@@ -261,13 +266,14 @@ int main(int argc, char* argv[]) {
     bool reportesGuardados = true;
     reportesGuardados &= guardarReporte("output/tokens.txt", strTokens);
     reportesGuardados &= guardarReporte("output/tabla_simbolos.txt", strTabla);
+    reportesGuardados &= guardarReporte("output/tabla_semantica.txt", semantica.reporteSimbolos());
     reportesGuardados &= guardarReporte("output/ast.txt", strAST);
     reportesGuardados &= guardarReporte("output/ast.svg", strSVG);
     reportesGuardados &= guardarReporte("output/errores.txt", strDiagCompleto);
     reportesGuardados &= guardarReporte("output/ejecucion.txt", strEjecucion);
 
     if (!reportesGuardados) return 3;
-    bool exitoTotal = errores.empty() && sintaxisValida && ejecucionCorrecta;
+    bool exitoTotal = programaAceptado && ejecucionCorrecta;
     cout << "\n" << (exitoTotal ? "Proceso finalizado con exito." : "Proceso finalizado con errores.") << endl;
     return exitoTotal ? 0 : 2;
 }

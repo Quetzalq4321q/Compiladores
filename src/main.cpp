@@ -18,6 +18,7 @@
 #include "ASTGraph.h"
 #include "ASTGraphView.h"
 #include "Parser.h"
+#include "SemanticAnalyzer.h"
 #include "Interpreter.h"
 
 using namespace std;
@@ -164,155 +165,79 @@ static void guardarArchivo(const string& ruta, const string& contenido) {
     if (f) f << contenido;
 }
 
-/* Ejecuta el analisis lexico y sintactico del codigo */
-static void ejecutarAnalisis(HWND hWnd) {
-    string fuente = obtenerTextoEditor();
-    if (fuente.empty()) {
-        MessageBoxA(hWnd, "El codigo fuente esta vacio. Escriba codigo antes de analizar.", "Aviso", MB_ICONWARNING);
+/* Comparte el análisis y los reportes entre los botones Analizar y Ejecutar LP. */
+static void procesarPrograma(HWND hWnd, bool ejecutar) {
+    const string fuente = obtenerTextoEditor();
+    const auto entrada = ErrorHandler::validarCodigoFuente(fuente);
+    if (!entrada.esValido) {
+        string mensaje = entrada.mensaje + "\n\nSugerencia: " + entrada.sugerencia;
+        MessageBoxA(hWnd, mensaje.c_str(), entrada.titulo.c_str(), MB_ICONWARNING);
         return;
     }
 
-    DiagnosticoEntrada diag = ErrorHandler::validarCodigoFuente(fuente);
-    if (!diag.esValido) {
-        string msg = diag.mensaje + "\n\nSugerencia: " + diag.sugerencia;
-        MessageBoxA(hWnd, msg.c_str(), diag.titulo.c_str(), MB_ICONWARNING);
-        return;
-    }
-
-    /* 1. Analisis lexico */
-    Lexer lexer(fuente);
-    lexer.analizar();
-
-    const vector<Token>& tokens  = lexer.getTokens();
-    const SymbolTable&   tabla   = lexer.getTabla();
-    const vector<Token>& errLexicos = lexer.getErrores();
-
-    /* 2. Analisis sintactico y construccion del AST */
-    Parser parser(tokens, gramatica);
-    auto ast = parser.parsear();
-    bool sintaxisValida = parser.esAceptado();
-    const auto& errSintacticos = parser.getErrores();
-
-    /* 3. Reportes */
-    string strTokens     = ErrorHandler::generarReporteTokens(tokens, lexer.getSalidaPorLineas());
-    string strTabla      = ErrorHandler::generarReporteTablaSimbolos(tabla);
-    string strAST        = ast ? ast->toTreeString() : "(AST no generado debido a errores sintacticos criticos)\r\n";
-    ASTGraph graph       = ASTGraph::fromProgram(ast);
-    string strDiagnostico = ErrorHandler::generarReporteDiagnosticoCompleto(errLexicos, sintaxisValida, errSintacticos);
-
-    /* 4. Actualizar vistas */
-    setEditText(hEditTokens,  strTokens);
-    setEditText(hEditTabla,   strTabla);
-    ASTGraphView::setGraph(hAstGraph, graph);
-    setEditText(hEditErrores, strDiagnostico);
-
-    bool programaAceptado = errLexicos.empty() && sintaxisValida;
-
-    /* Actualizar banner de estado */
-    if (programaAceptado) {
-        SetWindowTextA(hLabelStatus, "[OK] PROGRAMA ACEPTADO: 0 errores lexicos / 0 errores sintacticos. Listo para [Ejecutar LP].");
-        TabCtrl_SetCurSel(hTab, 4); /* Mostrar AST */
-        mostrarPestana(4);
-    } else {
-        string st = "[ERROR] PROGRAMA RECHAZADO (" + to_string(errLexicos.size()) + " err. lexicos, " +
-                    to_string(errSintacticos.size()) + " err. sintacticos)";
-        SetWindowTextA(hLabelStatus, st.c_str());
-        TabCtrl_SetCurSel(hTab, 5); /* Mostrar Diagnostico */
-        mostrarPestana(5);
-    }
-
-    /* 5. Exportar a output/ */
-    string outDir = obtenerDirSalida();
-    guardarArchivo(outDir + "tokens.txt",        strTokens);
-    guardarArchivo(outDir + "tabla_simbolos.txt", strTabla);
-    guardarArchivo(outDir + "ast.txt",            strAST);
-    guardarArchivo(outDir + "ast.svg",            graph.toSVG());
-    guardarArchivo(outDir + "errores.txt",        strDiagnostico);
-
-    if (!programaAceptado) {
-        string aviso = "[ERROR] PROGRAMA RECHAZADO\n\n"
-                       "Fallas detectadas:\n"
-                       "  - Errores Lexicos: " + to_string(errLexicos.size()) + "\n"
-                       "  - Errores Sintacticos: " + to_string(errSintacticos.size()) + "\n\n"
-                       "Revise la pestana 'Diagnostico y Errores' para ver la linea exacta y sugerencia de correccion.";
-        MessageBoxA(hWnd, aviso.c_str(), "Compilador LP - Errores Detectados", MB_ICONWARNING);
-    }
-}
-
-/* Ejecuta el analisis y la interpretacion en tiempo real del programa LP */
-static void ejecutarProgramaLP(HWND hWnd) {
-    string fuente = obtenerTextoEditor();
-    if (fuente.empty()) {
-        MessageBoxA(hWnd, "El codigo fuente esta vacio. Escriba codigo antes de ejecutar.", "Aviso", MB_ICONWARNING);
-        return;
-    }
-
-    DiagnosticoEntrada diag = ErrorHandler::validarCodigoFuente(fuente);
-    if (!diag.esValido) {
-        string msg = diag.mensaje + "\n\nSugerencia: " + diag.sugerencia;
-        MessageBoxA(hWnd, msg.c_str(), diag.titulo.c_str(), MB_ICONWARNING);
-        return;
-    }
-
-    /* 1. Analisis lexico */
     Lexer lexer(fuente);
     lexer.analizar();
     const auto& tokens = lexer.getTokens();
-    const auto& tabla = lexer.getTabla();
-    const auto& errLexicos = lexer.getErrores();
-
-    /* 2. Analisis sintactico */
+    const auto& erroresLexicos = lexer.getErrores();
     Parser parser(tokens, gramatica);
     auto ast = parser.parsear();
-    bool sintaxisValida = parser.esAceptado();
-    const auto& errSintacticos = parser.getErrores();
+    const auto& erroresSintacticos = parser.getErrores();
+    SemanticAnalyzer semantica;
+    const bool aceptado = erroresLexicos.empty() && parser.esAceptado() && semantica.analizar(*ast);
 
-    string strTokens = ErrorHandler::generarReporteTokens(tokens, lexer.getSalidaPorLineas());
-    string strTabla = ErrorHandler::generarReporteTablaSimbolos(tabla);
-    string strAST = ast ? ast->toTreeString() : "(AST no disponible)\r\n";
-    ASTGraph graph = ASTGraph::fromProgram(ast);
-    string strDiag = ErrorHandler::generarReporteDiagnosticoCompleto(errLexicos, sintaxisValida, errSintacticos);
+    const string tokensTexto = ErrorHandler::generarReporteTokens(tokens, lexer.getSalidaPorLineas());
+    const string tablaLexica = ErrorHandler::generarReporteTablaSimbolos(lexer.getTabla());
+    const string tablaSemantica = semantica.reporteSimbolos();
+    const string diagnostico = ErrorHandler::generarReporteDiagnosticoCompleto(
+        erroresLexicos, parser.esAceptado(), erroresSintacticos) + semantica.reporteDiagnostico();
+    ASTGraph grafo = ASTGraph::fromProgram(ast);
 
-    setEditText(hEditTokens, strTokens);
-    setEditText(hEditTabla, strTabla);
-    ASTGraphView::setGraph(hAstGraph, graph);
-    setEditText(hEditErrores, strDiag);
+    setEditText(hEditTokens, tokensTexto);
+    setEditText(hEditTabla, tablaLexica + "\r\n" + tablaSemantica);
+    setEditText(hEditErrores, diagnostico);
+    ASTGraphView::setGraph(hAstGraph, grafo);
 
-    bool programaAceptado = errLexicos.empty() && sintaxisValida;
-    if (!programaAceptado) {
-        SetWindowTextA(hLabelStatus, "[ERROR] ERROR DE COMPILACION: El programa no puede ejecutarse debido a errores.");
-        TabCtrl_SetCurSel(hTab, 5);
-        mostrarPestana(5);
-        MessageBoxA(hWnd, "No se puede ejecutar el programa.\n\nContiene errores de compilacion. Revise la pestana 'Diagnostico y Errores'.", "Error al Ejecutar", MB_ICONWARNING);
+    const string salida = obtenerDirSalida();
+    guardarArchivo(salida + "tokens.txt", tokensTexto);
+    guardarArchivo(salida + "tabla_simbolos.txt", tablaLexica);
+    guardarArchivo(salida + "tabla_semantica.txt", tablaSemantica);
+    guardarArchivo(salida + "ast.txt", ast ? ast->toTreeString() : "(AST no disponible)\r\n");
+    guardarArchivo(salida + "ast.svg", grafo.toSVG());
+    guardarArchivo(salida + "errores.txt", diagnostico);
+
+    if (!aceptado || !ejecutar) {
+        const string reporte = aceptado ? "Ejecucion omitida: se solicito solo el analisis."
+                                       : "Ejecucion omitida: el programa tiene errores de analisis.";
+        setEditText(hEditConsola, reporte);
+        guardarArchivo(salida + "ejecucion.txt", reporte + "\r\n");
+        const int pestana = aceptado ? 4 : 5;
+        TabCtrl_SetCurSel(hTab, pestana);
+        mostrarPestana(pestana);
+        if (aceptado) {
+            SetWindowTextA(hLabelStatus, "[OK] PROGRAMA ACEPTADO. Listo para [Ejecutar LP].");
+        } else {
+            const string estado = "[ERROR] PROGRAMA RECHAZADO (" + to_string(erroresLexicos.size()) +
+                " lexicos, " + to_string(erroresSintacticos.size()) + " sintacticos, " +
+                to_string(semantica.errores().size()) + " semanticos).";
+            SetWindowTextA(hLabelStatus, estado.c_str());
+        }
         return;
     }
 
-    /* 3. Ejecucion con el Interprete */
     Interpreter interprete(ast);
-    bool exitoExec = interprete.ejecutar();
-    string reporteExec = interprete.getReporteEjecucion();
+    const bool exito = interprete.ejecutar();
+    const string reporte = interprete.getReporteEjecucion();
+    guardarArchivo(salida + "ejecucion.txt", reporte);
+    setEditText(hEditConsola, reporte);
 
-    setEditText(hEditConsola, reporteExec);
-
-    /* Exportar a disco */
-    string outDir = obtenerDirSalida();
-    guardarArchivo(outDir + "ejecucion.txt", reporteExec);
-    guardarArchivo(outDir + "tokens.txt", strTokens);
-    guardarArchivo(outDir + "tabla_simbolos.txt", strTabla);
-    guardarArchivo(outDir + "ast.txt", strAST);
-    guardarArchivo(outDir + "ast.svg", graph.toSVG());
-    guardarArchivo(outDir + "errores.txt", strDiag);
-
-    if (exitoExec) {
-        ostringstream st;
-        st << "[OK] EJECUTADO EXITOSAMENTE | Retorno: " << interprete.getCodigoRetorno()
-           << " | Tiempo: " << fixed << setprecision(3) << interprete.getTiempoMs() << " ms";
-        SetWindowTextA(hLabelStatus, st.str().c_str());
+    if (exito) {
+        ostringstream estado;
+        estado << "[OK] EJECUTADO EXITOSAMENTE | Retorno: " << interprete.getCodigoRetorno()
+               << " | Tiempo: " << fixed << setprecision(3) << interprete.getTiempoMs() << " ms";
+        SetWindowTextA(hLabelStatus, estado.str().c_str());
     } else {
         SetWindowTextA(hLabelStatus, "[!] EJECUTADO CON ERRORES DE RUNTIME (Ver Consola)");
     }
-
-    /* Conmutar a la Consola de Ejecucion */
     TabCtrl_SetCurSel(hTab, 1);
     mostrarPestana(1);
 }
@@ -516,7 +441,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             "=== TABLA DE SIMBOLOS ===\r\n"
             "Presiona [Analizar] o [Ejecutar LP] para visualizar los identificadores.");
         setEditText(hEditErrores,
-            "=== DIAGNOSTICO INTEGRAL (LEXICO Y SINTACTICO) ===\r\n"
+            "=== DIAGNOSTICO INTEGRAL (LEXICO, SINTACTICO Y SEMANTICO) ===\r\n"
             "Presiona [Analizar] para verificar el diagnostico completo.");
         break;
     }
@@ -591,11 +516,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
 
         case IDC_BTN_ANALIZAR:
-            ejecutarAnalisis(hWnd);
+            procesarPrograma(hWnd, false);
             break;
 
         case IDC_BTN_EJECUTAR:
-            ejecutarProgramaLP(hWnd);
+            procesarPrograma(hWnd, true);
             break;
 
         case IDC_BTN_AJUSTAR_AST:

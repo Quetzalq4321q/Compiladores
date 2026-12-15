@@ -85,7 +85,7 @@ private:
     void parseListaVariables(vector<shared_ptr<VarDeclNode>>& vars);
 
     /* LISTA_ID -> , id LISTA_ID | ε */
-    void parseListaId(vector<string>& ids);
+    void parseListaId(VarDeclNode& declaracion);
 
     /* COMANDOS -> COMANDO COMANDOS | ε */
     void parseComandos(vector<shared_ptr<ASTNode>>& cmds);

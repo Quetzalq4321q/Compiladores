@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 2.4.0 - Analizador semántico LP
+
+- La CLI y la interfaz WinAPI validan el AST antes de interpretar. Los diagnósticos semánticos identifican la regla, la línea y el motivo. `--no-run` también ejecuta esta fase.
+- Cada regla S1–S10 tiene un archivo C++ y un caso `.lp` propio. La tabla semántica registra categorías, tipos, dimensiones, anchos, contextos y desplazamientos.
+- La ejecución conserva los tipos declarados al simular `scanf` y aplica la promoción `int` a `float` en asignación, parámetros y retorno. El informe IEEE documenta la nueva fase y sus pruebas.
+
 ## Entrega final de Papichulko Team
 
 - Implementado el perfil predeterminado de la gramática LL(1) del curso. La consola y WinAPI permiten seleccionar el perfil extendido para las fuentes históricas.

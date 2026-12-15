@@ -300,7 +300,7 @@ Implementa la interfaz gráfica de usuario en modo nativo Win32 (sin requerir de
 * `IDC_EDIT_ENTRADA (109)`: Editor multilínea para el código fuente editable.
 * `IDC_EDIT_TOKENS (110)`: Panel de visualización de secuencia y tabla de tokens.
 * `IDC_EDIT_TABLA (111)`: Panel de visualización de la tabla de símbolos.
-* `IDC_EDIT_ERRORES (112)`: Panel de diagnóstico integral (léxico y sintáctico).
+* `IDC_EDIT_ERRORES (112)`: Panel de diagnóstico léxico, sintáctico y semántico.
 * `IDC_AST_GRAPH (113)`: Vista nativa del AST con ajuste y ampliación.
 * `IDC_EDIT_CONSOLA (114)`: Panel de salida del intérprete.
 * `IDC_BTN_AJUSTAR_AST (115)`: Botón para abrir la vista gráfica y ajustarla al área visible.
@@ -322,8 +322,8 @@ Implementa la interfaz gráfica de usuario en modo nativo Win32 (sin requerir de
   * `WM_NOTIFY`: Responde a la notificación `TCN_SELCHANGE` para alternar la pestaña activa.
   * `WM_DESTROY`: Invoca `PostQuitMessage(0)` para cerrar la aplicación ordenadamente.
 
-##### `static void ejecutarAnalisis(HWND hWnd)`
-* **Descripción**: Valida el texto del editor, ejecuta el lexer y el parser, actualiza las vistas y selecciona el AST gráfico o el diagnóstico. Exporta `tokens.txt`, `tabla_simbolos.txt`, `ast.txt`, `ast.svg` y `errores.txt` en `output/`.
+##### `static void procesarPrograma(HWND hWnd, bool ejecutar)`
+* **Descripción**: Coordina las tres fases, actualiza las vistas y exporta los reportes. La opción `ejecutar` activa el intérprete si el programa supera las tres fases.
 
 ##### `static void mostrarPestana(int idx)`
 * **Descripción**: Muestra la vista correspondiente al índice seleccionado. El orden es Entrada, Consola, Tokens, Tabla de símbolos, AST Gráfico y Diagnóstico.

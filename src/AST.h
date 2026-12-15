@@ -86,6 +86,7 @@ class VarDeclNode : public ASTNode {
 public:
     string tipo;                 /* ej: "int", "float[10]" */
     vector<string> nombres;      /* ej: "edad", "nota" */
+    vector<int> lineasNombres;   /* Ubicacion individual de los identificadores. */
 
     VarDeclNode(const string& tipo, const vector<string>& nombres, int linea = 1);
     string toTreeString(const string& prefix = "", bool isLast = true) const override;
@@ -108,6 +109,7 @@ public:
     struct TerminoLectura {
         string id;
         vector<shared_ptr<ExprNode>> dimensiones;
+        int linea = 1;
     };
     vector<TerminoLectura> terminos;
 
@@ -172,6 +174,7 @@ public:
     struct Parametro {
         string tipo;
         string nombre;
+        int linea = 1;
     };
     vector<Parametro> parametros;
     shared_ptr<BlockNode> bloque;

@@ -259,7 +259,7 @@ void Parser::parseParametros(vector<FunctionDeclNode::Parametro>& params) {
     if (esTipoBase(actual().tipo)) {
         string t = parseTipo();
         Token idTok = consumir(LexTokenType::ID, "identificador de parametro");
-        params.push_back({t, idTok.lexema});
+        params.push_back({t, idTok.lexema, idTok.linea});
         parseListaParametros(params);
     }
 }
@@ -269,7 +269,7 @@ void Parser::parseListaParametros(vector<FunctionDeclNode::Parametro>& params) {
     while (coincidir(LexTokenType::COMMA)) {
         string t = parseTipo();
         Token idTok = consumir(LexTokenType::ID, "identificador de parametro");
-        params.push_back({t, idTok.lexema});
+        params.push_back({t, idTok.lexema, idTok.linea});
     }
 }
 
@@ -326,10 +326,9 @@ void Parser::parseListaVariables(vector<shared_ptr<VarDeclNode>>& vars) {
 
         Token idTok = consumir(LexTokenType::ID, "identificador en la declaracion de variable");
         string dimId = gramatica == GramaticaLP::Extendida ? parseDimension() : "";
-        vector<string> nombres;
-        nombres.push_back(idTok.lexema + dimId);
-
-        parseListaId(nombres);
+        auto declaracion = make_shared<VarDeclNode>(t, vector<string>{idTok.lexema + dimId}, lin);
+        declaracion->lineasNombres.push_back(idTok.linea);
+        parseListaId(*declaracion);
 
         if (verificar(LexTokenType::SEMICOLON)) {
             consumir(LexTokenType::SEMICOLON, "';'");
@@ -339,16 +338,17 @@ void Parser::parseListaVariables(vector<shared_ptr<VarDeclNode>>& vars) {
             sincronizar();
         }
 
-        vars.push_back(make_shared<VarDeclNode>(t, nombres, lin));
+        vars.push_back(declaracion);
     }
 }
 
 /* LISTA_ID -> , id LISTA_ID | ε */
-void Parser::parseListaId(vector<string>& ids) {
+void Parser::parseListaId(VarDeclNode& declaracion) {
     while (coincidir(LexTokenType::COMMA)) {
         Token idTok = consumir(LexTokenType::ID, "identificador tras coma en declaracion");
         string dimId = gramatica == GramaticaLP::Extendida ? parseDimension() : "";
-        ids.push_back(idTok.lexema + dimId);
+        declaracion.nombres.push_back(idTok.lexema + dimId);
+        declaracion.lineasNombres.push_back(idTok.linea);
     }
 }
 
@@ -428,6 +428,7 @@ shared_ptr<ScanfNode> Parser::parseLectura() {
 void Parser::parseTerminoLectura(ScanfNode::TerminoLectura& term) {
     Token idTok = consumir(LexTokenType::ID, "identificador en termino de lectura");
     term.id = idTok.lexema;
+    term.linea = idTok.linea;
     term.dimensiones = parseDimension2();
 }
 
@@ -741,7 +742,9 @@ shared_ptr<ExprNode> Parser::parseFactor() {
 
 shared_ptr<LiteralNode> Parser::parseTexto() {
     Token tok = consumir(LexTokenType::TEXTO, "constante de texto");
-    return make_shared<LiteralNode>(tok.lexema, "texto", tok.linea);
+    const bool caracter = !tok.lexema.empty() && tok.lexema.front() == '\'' &&
+                          (tok.lexema.size() == 3 || (tok.lexema.size() == 4 && tok.lexema[1] == '\\'));
+    return make_shared<LiteralNode>(tok.lexema, caracter ? "char" : "texto", tok.linea);
 }
 
 /* TERMINO -> id DIMENSION2 | CONSTANTE */

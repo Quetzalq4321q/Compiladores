@@ -124,7 +124,7 @@ private:
 
     /* Utilidades */
     bool escribirDestino(const string& nombre, const vector<shared_ptr<ExprNode>>& indices,
-                         const RuntimeValue& valor, int linea, shared_ptr<Environment> env);
+                         const RuntimeValue* valor, int linea, shared_ptr<Environment> env);
     RuntimeValue valorPorDefecto(const string& tipo);
     void reportarErrorRuntime(const string& msg, int linea);
     void verificarPasos(int linea);
