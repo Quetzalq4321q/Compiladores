@@ -5,8 +5,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-if ($PackageName -notmatch '^[A-Za-z0-9_-]+$') {
-    throw "PackageName solo puede contener letras, numeros, guiones y guiones bajos."
+if ($PackageName -notmatch '^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$') {
+    throw "PackageName admite letras, numeros, guiones, guiones bajos y puntos entre componentes."
 }
 $root = $PSScriptRoot
 $build = Join-Path $root $BuildDir
