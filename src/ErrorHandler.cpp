@@ -323,7 +323,7 @@ string ErrorHandler::generarReporteSintactico(bool aceptado, const vector<Syntax
     ss << "=== REPORTE DE ANALISIS SINTACTICO (LP) ===\r\n";
     if (aceptado && errores.empty()) {
         ss << "[ESTADO]: PROGRAMA ACEPTADO\r\n";
-        ss << "Estructura sintactica 100% valida segun la gramatica formal LP.\r\n";
+        ss << "El analizador sintactico no detecto errores.\r\n";
         return ss.str();
     }
 
@@ -370,7 +370,7 @@ string ErrorHandler::generarReporteDiagnosticoCompleto(const vector<Token>& errL
     ss << "[FASE 2: ANALISIS SINTACTICO (PARSER DESCENDENTE RECURSIVO)]\r\n";
     if (sintaxisAceptada && errSintacticos.empty()) {
         ss << "-> Estado: PROGRAMA ACEPTADO (0 errores sintacticos).\r\n";
-        ss << "   El programa cumple con las reglas de produccion de la gramatica formal LP.\r\n";
+        ss << "   El programa cumple las reglas implementadas por el parser.\r\n";
     } else {
         ss << "-> Estado: PROGRAMA RECHAZADO (" << errSintacticos.size() << " errores sintacticos).\r\n";
         ss << generarReporteSintactico(false, errSintacticos);

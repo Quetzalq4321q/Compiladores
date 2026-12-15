@@ -40,9 +40,10 @@ void mostrarBanner() {
 
 /* Guarda un archivo en disco asegurando creacion basica */
 bool guardarReporte(const string& ruta, const string& contenido) {
-    ofstream f(ruta);
+    ofstream f(ruta, ios::binary);
     if (f) {
         f << contenido;
+        f.close();
         if (!f) {
             cerr << "[ERROR] No se pudo completar el reporte: " << ruta << endl;
             return false;
@@ -73,12 +74,15 @@ int main(int argc, char* argv[]) {
             cout << "Opciones:" << endl;
             cout << "  -h, --help    Muestra esta ayuda" << endl;
             cout << "  -t, --test    Ejecuta las pruebas unitarias incorporadas" << endl;
-            cout << "  --no-run      Solo compila y valida sintaxis sin ejecutar" << endl;
-            cout << "\nFormatos soportados: .lp, .txt, .docx, .pdf" << endl;
+            cout << "  --no-run      Analiza la fuente sin interpretarla" << endl;
+            cout << "\nFormatos soportados: .lp, .txt (.docx y .pdf en Windows)" << endl;
             cout << "Por defecto procesa 'input/ejemplo.lp' si no se especifica archivo.\n" << endl;
             return 0;
-        } else if (rutaArchivo.empty()) {
+        } else if (!arg.empty() && arg[0] != '-' && rutaArchivo.empty()) {
             rutaArchivo = arg;
+        } else {
+            cerr << "[ERROR] Argumento inesperado: " << arg << ". Consulte --help.\n";
+            return 1;
         }
     }
 
@@ -205,9 +209,11 @@ int main(int argc, char* argv[]) {
         cout << "\033[1;31m" << strSintactico << "\033[0m" << endl;
     }
 
-    string strEjecucion = "";
+    string strEjecucion = "Ejecucion omitida: el programa tiene errores de analisis.\n";
     bool ejecucionCorrecta = true;
-    if (sintaxisValida && errores.empty() && !soloAnalisis) {
+    if (sintaxisValida && errores.empty() && soloAnalisis) {
+        strEjecucion = "Ejecucion omitida: se solicito --no-run.\n";
+    } else if (sintaxisValida && errores.empty()) {
         cout << "\033[1;36m===================================================================" << endl;
         cout << " EJECUCION EN TIEMPO REAL (INTERPRETE DEL LENGUAJE LP)" << endl;
         cout << "===================================================================\033[0m\n" << endl;
@@ -251,9 +257,7 @@ int main(int argc, char* argv[]) {
     reportesGuardados &= guardarReporte("output/ast.txt", strAST);
     reportesGuardados &= guardarReporte("output/ast.svg", strSVG);
     reportesGuardados &= guardarReporte("output/errores.txt", strDiagCompleto);
-    if (!strEjecucion.empty()) {
-        reportesGuardados &= guardarReporte("output/ejecucion.txt", strEjecucion);
-    }
+    reportesGuardados &= guardarReporte("output/ejecucion.txt", strEjecucion);
 
     if (!reportesGuardados) return 3;
     bool exitoTotal = errores.empty() && sintaxisValida && ejecucionCorrecta;

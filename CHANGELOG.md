@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## Revisión final
+
+- Corregida la escritura de `scanf` en destinos indexados y añadidas pruebas para preservar elementos vecinos y diagnosticar índices fuera de rango.
+- La CLI informa argumentos inesperados y actualiza el reporte de ejecución cuando el análisis omite la interpretación. Las salidas respetan los saltos de línea definidos por cada reporte.
+- Actualizados los scripts de compilación directa para enlazar el grafo del AST y preparada la verificación de CTest, CLI y Docker en GitHub Actions.
+- Incorporado el informe final en Markdown y Word al repositorio y al empaquetado portátil.
+
 ## 2.3.1 - 2026-11-24 - Distribución del AST
 
 ### Motivo

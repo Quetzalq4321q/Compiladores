@@ -323,12 +323,36 @@ void main() {
 }
 
 void testIndicesDeLecturaEnAST() {
-    Lexer lexer("void main() { int matriz[2]; scanf(matriz[1]); return 0; }");
+    Lexer lexer(R"(void main() {
+        int matriz[2][2], columna, valor;
+        columna = 1;
+        valor = 9;
+        matriz[0][0] = 5;
+        matriz[0][1] = 7;
+        scanf(matriz[0][columna], valor);
+        println(matriz[0][0], matriz[0][1], valor);
+        return 0;
+    })");
     lexer.analizar();
     Parser parser(lexer.getTokens());
     auto ast = parser.parsear();
     assert(parser.esAceptado());
     assert(ast->toTreeString().find("Indice [0]:") != string::npos);
+    Interpreter interprete(ast);
+    assert(interprete.ejecutar());
+    assert(interprete.getSalida() == "5 0 0\r\n");
+}
+
+void testDestinoInvalidoDeScanf() {
+    Lexer lexer("void main() { int datos[2]; scanf(datos[2]); }");
+    lexer.analizar();
+    Parser parser(lexer.getTokens());
+    auto ast = parser.parsear();
+    assert(parser.esAceptado());
+    Interpreter interprete(ast);
+    assert(!interprete.ejecutar());
+    assert(interprete.getErrores().size() == 1);
+    assert(interprete.getErrores().front().find("fuera de rango (2)") != string::npos);
 }
 
 void testPrecedenciaLogicaYAsociatividad() {
@@ -432,6 +456,7 @@ int main() {
     testErrorRuntimeDivisionPorCero();
     testEntregable2Integral();
     testIndicesDeLecturaEnAST();
+    testDestinoInvalidoDeScanf();
     testPrecedenciaLogicaYAsociatividad();
     testLlamadaCombinadaEnExpresion();
     testMultiplesErroresSintacticos();

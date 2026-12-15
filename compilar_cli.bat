@@ -15,6 +15,7 @@ g++ -std=c++20 -O3 ^
     src/FileConverter.cpp ^
     src/ErrorHandler.cpp ^
     src/AST.cpp ^
+    src/ASTGraph.cpp ^
     src/Parser.cpp ^
     src/Interpreter.cpp ^
     -I src ^

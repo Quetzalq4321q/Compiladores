@@ -26,7 +26,7 @@ La aplicación guarda reportes en `output/`. En el ZIP portátil esa carpeta est
 | `ast.svg` | Grafo vectorial del AST, abrible en un navegador o visor SVG. |
 | `ast.txt` | Árbol en texto para consulta rápida. |
 | `errores.txt` | Resultado de aceptación o rechazo y detalles de errores. |
-| `ejecucion.txt` | Salida y estado del intérprete cuando se ejecuta el programa. |
+| `ejecucion.txt` | Salida y estado del intérprete. La CLI también indica cuándo omite la ejecución. |
 
 ## Consola
 
@@ -41,4 +41,4 @@ compilador_lp.exe tests\entregable2_integral.lp
 
 ## Alcance de la lectura
 
-El analizador reconoce `scanf` y sus índices de arreglo. El intérprete actual asigna cero a los destinos de `scanf` y no solicita datos por teclado. Para revisar programas que usan lectura sin ejecutarlos, use `--no-run`.
+`scanf` simula la lectura asignando cero a la variable o al elemento de arreglo indicado. Un índice fuera de rango se informa en el reporte de ejecución. Para revisar la sintaxis sin ejecutar, use `--no-run`.

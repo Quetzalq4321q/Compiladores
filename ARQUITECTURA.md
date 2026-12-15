@@ -1,159 +1,54 @@
-﻿# Arquitectura del Sistema - Analizador Léxico LP
+# Arquitectura de Compiladores LP
 
-Este documento describe la arquitectura de software, los modelos de autómatas finitos deterministas (AFD), los flujos de datos y los principios de diseño aplicados en el desarrollo del compilador para el lenguaje **LP (Lenguaje de Programación)**.
-
----
-
-## 1. Visión General de la Arquitectura
-
-El sistema está diseñado bajo un enfoque modular desacoplado en C++20, estructurado en capas con responsabilidades delimitadas:
+La consola y la aplicación WinAPI coordinan los mismos módulos de análisis, construcción del AST e interpretación. La consola se construye en Windows y Linux. La interfaz WinAPI se construye en Windows.
 
 ```mermaid
 flowchart TD
-    subgraph Entrada["Capa 1: Ingesta y Contención"]
-        A["Archivo (.lp, .txt, .docx, .pdf)"] --> B["FileConverter"]
-        C["Texto Escrito en GUI"] --> D["ErrorHandler::validarCodigoFuente"]
-        B --> E["ErrorHandler::validarArchivo"]
-        E -- "Inválido (Imagen/Binario/Vacio)" --> F["Rechazo Inmediato (MessageBox)"]
-        E -- "Válido" --> G["Texto Normalizado"]
-        D -- "Válido" --> G
-    end
-
-    subgraph Nucleo["Capa 2: Motor Léxico y Símbolos"]
-        G --> H["Lexer (AFD)"]
-        H <--> I["SymbolTable (Identificadores)"]
-        H --> J["Vector de Tokens"]
-        H --> K["Vector de Errores Léxicos"]
-    end
-
-    subgraph Sintactico["Capa 3: Motor Sintáctico (Parser) y AST"]
-        J --> L["Parser (Descenso Recursivo)"]
-        L --> M["Árbol de Sintaxis Abstracta (AST)"]
-        L --> N["Vector de Errores Sintácticos"]
-        L --> O["Estado: Aceptado vs Rechazado"]
-    end
-
-    subgraph Ejecucion["Capa 4: Motor de Ejecución en Tiempo Real (Intérprete LP)"]
-        M --> INTERP["Interpreter (Evaluador de AST)"]
-        INTERP <--> ENV["Environment (Alcances y Variables O(1))"]
-        INTERP --> OUT_CONSOLE["Salida de Consola (println)"]
-        INTERP --> RET_CODE["Código de Retorno y Cronómetro (ms)"]
-        INTERP --> RUNTIME_ERR["Contención Errores Runtime (Div/0, Bucles)"]
-    end
-
-    subgraph Presentacion["Capa 5: Presentación y Salida"]
-        J --> P["Secuencia y Tabla de Tokens"]
-        I --> Q["Tabla de Símbolos (Hash O(1))"]
-        M --> R["Renderizador Visual de AST"]
-        K & N --> S["Diagnóstico Integral Unificado"]
-        OUT_CONSOLE & RET_CODE --> EXEC_UI["Consola Terminal Oscura (Pestaña 6)"]
-        K & N & RUNTIME_ERR --> S["Diagnóstico Integral Unificado"]
-        P & Q & R & S & EXEC_UI --> T["GUI WinAPI v6 Moderna (6 Pestañas + Barra Acciones)"]
-        P --> U["output/tokens.txt"]
-        Q --> V["output/tabla_simbolos.txt"]
-        R --> W["output/ast.txt"]
-        S --> X["output/errores.txt"]
-        OUT_CONSOLE --> Y["output/ejecucion.txt"]
-    end
+    A[Archivo fuente] --> B[Validar archivo y leer texto]
+    C[Editor WinAPI] --> D[Validar texto fuente]
+    B --> D
+    D --> E[Lexer]
+    E --> T[Tokens]
+    E --> S[Tabla de símbolos]
+    E --> F[Errores léxicos]
+    T --> P[Parser de descenso recursivo]
+    P --> G[AST]
+    P --> H[Errores sintácticos]
+    G --> R[Árbol en texto, SVG y vista WinAPI]
+    F --> Q{¿Análisis aceptado?}
+    H --> Q
+    Q -- Sí, si se solicita ejecución --> I[Intérprete y entornos]
+    I --> J[Salida, retorno y errores de ejecución]
 ```
 
----
+## Entrada y análisis léxico
 
-## 2. Diagrama de Estados Finitos (AFD) del Analizador Léxico
+`ErrorHandler` comprueba el formato, la accesibilidad y el contenido básico de la entrada. `FileConverter` lee `.lp` y `.txt` en ambas plataformas. En Windows también extrae texto de `.docx` y `.pdf`. La conversión de PDF requiere Microsoft Word.
 
-El núcleo de escaneo léxico implementa un autómata finito determinista para clasificar el flujo continuo de caracteres:
+`Lexer` mantiene la posición y la línea, y clasifica los caracteres según el estado del escaneo. Reconoce comentarios, identificadores, palabras reservadas, números, texto, operadores y delimitadores. Usa un carácter de anticipación para distinguir comentarios y operadores de varios caracteres. Registra incidencias y continúa el escaneo cuando es posible.
 
-```mermaid
-stateDiagram-v2
-    [*] --> INICIO
+| Entrada desde el estado inicial | Transición o decisión |
+| --- | --- |
+| Dígito | Consume la secuencia entera. Un punto abre la parte decimal. Una secuencia numérica mal formada genera un diagnóstico. |
+| Letra o guion bajo | Consume el identificador y consulta el diccionario de palabras reservadas. |
+| Comilla | Consume el literal hasta el cierre. El fin de línea o del archivo puede indicar un literal incompleto. |
+| Barra `/` | El carácter siguiente permite elegir entre comentario de línea, comentario de bloque y operador de división. |
+| Operador o delimitador | Emite la clase correspondiente, con anticipación para operadores compuestos. |
 
-    INICIO --> NUM_ENTERO : Dígito [0-9]
-    NUM_ENTERO --> NUM_ENTERO : Dígito [0-9]
-    NUM_ENTERO --> NUM_PUNTO : Punto [.]
-    NUM_PUNTO --> NUM_DECIMAL : Dígito [0-9]
-    NUM_DECIMAL --> NUM_DECIMAL : Dígito [0-9]
-    NUM_DECIMAL --> ERROR_NUM : Punto adicional [.]
-    NUM_ENTERO --> ERROR_ID_NUM : Letra [a-zA-Z_]
+`SymbolTable` asigna un índice estable a cada identificador mediante un vector de entradas y un mapa de nombres a índices. Conserva la primera línea y todas las apariciones. Los diagnósticos de tipos y alcance requieren información adicional y una fase semántica estática.
 
-    INICIO --> IDENTIFICADOR : Letra [a-zA-Z_]
-    IDENTIFICADOR --> IDENTIFICADOR : Alfanumérico [a-zA-Z0-9_]
-    IDENTIFICADOR --> EVAL_PALABRA_CLAVE : Delimitador / Espacio
+## Análisis sintáctico y representación
 
-    INICIO --> CADENA_TEXTO : Comilla ["]
-    CADENA_TEXTO --> CADENA_TEXTO : Caracteres != ["]
-    CADENA_TEXTO --> FIN_CADENA : Comilla ["]
-    CADENA_TEXTO --> ERROR_CADENA : Fin de línea / EOF
+`Parser` aplica descenso recursivo para reconocer funciones, `main`, declaraciones, sentencias y expresiones. Los métodos de expresiones implementan las prioridades de operadores. Al encontrar una discrepancia, registra línea, token, construcción esperada y mensaje. Los puntos de sincronización incluyen `;`, `}` y el comienzo reconocible de otra construcción. El parser puede construir un AST parcial ante errores.
 
-    INICIO --> COMENTARIO_LINEA : Barra [/] + [/]
-    COMENTARIO_LINEA --> INICIO : Salto de línea [\n]
+`AST` representa cada producción relevante como un nodo y genera el árbol textual. `ASTGraph` dispone los hijos por profundidad, centra el padre sobre sus hijos y exporta SVG. `ASTGraphView` dibuja ese grafo en Windows y ofrece ajuste, desplazamiento, ampliación e inspección por nodo.
 
-    INICIO --> COMENTARIO_BLOQUE : Barra [/] + [*]
-    COMENTARIO_BLOQUE --> INICIO : [*] + [/]
+## Interpretación
 
-    INICIO --> OPERADOR : [=, +, -, *, /, %, <, >, !, &]
-    OPERADOR --> TOKEN_EMITIDO : Simbolo simple o compuesto
+`Interpreter` evalúa un AST aceptado por el lexer y el parser. Usa valores etiquetados y entornos encadenados para ámbitos de variables. La salida de `println`, el retorno de LP, el tiempo y los errores durante la ejecución se registran juntos. Entre los errores comprobados están la división por cero y el acceso a índices fuera de rango. `scanf` simula la entrada al escribir cero en el destino.
 
-    INICIO --> DELIMITADOR : [(, ), [, ], {, }, ,, ;]
-    DELIMITADOR --> TOKEN_EMITIDO : Token especial
+## Reportes y verificación
 
-    INICIO --> ERROR_CARACTER : Caracter no reconocido (@, $, #)
-```
+`tokens.txt` y `tabla_simbolos.txt` documentan el escaneo. `ast.txt` y `ast.svg` representan el árbol. `errores.txt` reúne diagnósticos léxicos y sintácticos. `ejecucion.txt` contiene el reporte del intérprete y, en la CLI, indica si un análisis omitió la ejecución. Los archivos se escriben en `output/`.
 
----
-
-## 3. Descripción de Módulos y Responsabilidades
-
-| Módulo | Archivos | Responsabilidad Primaria |
-|---|---|---|
-| **Token** | `Token.h`, `Token.cpp` | Definición de tipos léxicos (`LexTokenType`, incluyendo `KW_FUNC`), estructura de metadatos de tokens y mapeo a categorías oficiales de la cátedra. |
-| **Tabla de Símbolos** | `SymbolTable.h`, `SymbolTable.cpp` | Almacenamiento asociativo de identificadores, garantizando que cada identificador conserve una posición única (base 0) e historial de apariciones. |
-| **Lexer** | `Lexer.h`, `Lexer.cpp` | Implementación del autómata finito determinista (AFD) para la tokenización de texto y detección de incidencias léxicas. |
-| **AST** | `AST.h`, `AST.cpp` | Jerarquía de nodos polimórficos (`ProgramNode`, `FunctionDeclNode`, `BlockNode`, etc.) y renderizado en árbol visual UTF-8. |
-| **Parser** | `Parser.h`, `Parser.cpp` | Analizador sintáctico por descenso recursivo que valida las reglas gramaticales de LP, genera el AST y recupera errores en modo pánico. |
-| **ErrorHandler** | `ErrorHandler.h`, `ErrorHandler.cpp` | Contención de entradas anómalas (imágenes, ejecutables, valores muertos), validación de precondiciones y generación estructurada de reportes léxicos y sintácticos. |
-| **FileConverter** | `FileConverter.h`, `FileConverter.cpp` | Ingesta multiformato (`.lp`, `.txt`, `.docx`, `.pdf`) y descompresión de contenido textual en memoria. |
-| **GUI WinAPI** | `main.cpp` | Interfaz gráfica nativa de Windows con 5 pestañas interactivas, banner de aceptación/rechazo y persistencia en disco. |
-| **Suite de Pruebas** | `tests/test_lexer.cpp`, `tests/test_parser.cpp` | Baterías de pruebas unitarias automatizadas para certificar el 100% de cumplimiento léxico y sintáctico. |
-
----
-
-## 4. Estrategia de Contención de Errores
-
-Para garantizar la estabilidad del compilador y evitar comportamientos indefinidos o cuelgues, se diseñó una estrategia de **blindaje en cuatro niveles**:
-
-### Nivel 1: Validación Preventiva de Archivos (Pre-ingesta)
-Antes de que cualquier flujo de bytes ingrese al motor:
-1. **Detección de formato gráfico**: Se interceptan extensiones como `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`, `.svg`, etc., notificando inmediatamente al usuario mediante un cuadro de diálogo claro y explícito en lugar de intentar analizar píxeles como código.
-2. **Detección de ejecutables y binarios**: Se bloquean archivos `.exe`, `.dll`, `.bin`, `.zip`, `.rar`, etc.
-3. **Detección de archivos multimedia**: Bloqueo de archivos de audio y video.
-4. **Inspección de integridad de bytes**: Se verifica la ausencia de caracteres nulos (`\0`) en archivos de texto para evitar inyecciones de bytes binarios corruptos.
-
-### Nivel 2: Detección de Valores Muertos (Pre-análisis)
-Si el usuario pulsa *Analizar* con el editor vacío o únicamente con espacios, saltos de línea y tabuladores:
-* El módulo `ErrorHandler::validarCodigoFuente` intercepta la solicitud y previene la ejecución inútil del analizador, guiando al usuario con una sugerencia de acción.
-
-### Nivel 3: Recuperación de Errores Léxicos (En escaneo)
-Si durante el análisis léxico se detectan caracteres ajenos al alfabeto de LP:
-* El analizador **no aborta la ejecución** (modo *panic-mode* recuperable).
-* Registra el error en la colección de incidencias, almacena la línea y el lexema causante, y continúa con el siguiente carácter para identificar todos los errores presentes en el programa de una sola pasada.
-
-### Nivel 4: Recuperación de Errores Sintácticos (Modo Pánico en Parser)
-Si la estructura gramatical del programa falla (por ejemplo, falta de `;` o un bloque no cerrado):
-* El `Parser` registra el error exacto con número de línea, token encontrado y construcción esperada.
-* Ejecuta `sincronizar()` descartando tokens hasta encontrar un punto de sincronización seguro (`;`, `}`, palabras reservadas como `int`, `while`, etc.), permitiendo que el parser siga validando el resto del archivo sin colapsar.
-
----
-
-## 5. Salidas Generadas y Persistencia
-
-Al finalizar cada análisis exitoso o con advertencias, el sistema genera de forma concurrente cuatro representaciones en `output/`:
-
-1. **Tokens (`output/tokens.txt`)**:
-   * Secuencia en formato estándar LP (`<VOID> <MAIN>...`).
-   * Tabla analítica con columnas: `#`, `TOKEN`, `LEXEMA`, `CATEGORIA DEL TOKEN`, `LINEA`.
-2. **Tabla de Símbolos (`output/tabla_simbolos.txt`)**:
-   * Listado de identificadores únicos con posición base 0, línea de primera aparición y trazabilidad de todas sus apariciones en el código.
-3. **Árbol Sintáctico (`output/ast.txt`)**:
-   * Estructura jerárquica visual del AST con conectores tipográficos UTF-8.
-4. **Reporte de Diagnóstico (`output/errores.txt`)**:
-   * Diagnóstico integral con secciones separadas para la Fase 1 (Léxica) y la Fase 2 (Sintáctica: Programa Aceptado vs. Programa Rechazado).
+Las suites `lexer` y `parser` están registradas en CTest. La segunda incluye comprobaciones del AST, SVG e intérprete. El [informe técnico final](docs/INFORME_FINAL.md) contiene la matriz de evidencia, los comandos de reproducción y los límites de esta versión.

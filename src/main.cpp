@@ -156,7 +156,7 @@ static void mostrarPestana(int idx) {
 static void guardarArchivo(const string& ruta, const string& contenido) {
     string dir = ruta.substr(0, ruta.find_last_of("\\/"));
     CreateDirectoryA(dir.c_str(), NULL);
-    ofstream f(ruta);
+    ofstream f(ruta, ios::binary);
     if (f) f << contenido;
 }
 

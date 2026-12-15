@@ -2,6 +2,8 @@
 
 Analizador léxico y sintáctico para programas LP, con construcción de un árbol de sintaxis abstracta (AST), diagnósticos y ejecución básica mediante intérprete. El ejecutable de consola procesa un archivo `.lp` de principio a fin; en Windows también hay una interfaz gráfica.
 
+El [informe técnico final](docs/INFORME_FINAL.md) explica el proceso completo, las pruebas y el alcance de cada fase. También está disponible en [Word](docs/Informe_Final_Compiladores_LP.docx). Para operar la interfaz, consulte el [manual de usuario](MANUAL_USUARIO.md).
+
 ## Organización del código
 
 | Archivo o módulo | Responsabilidad |
@@ -33,6 +35,7 @@ Desde una terminal en la raíz del repositorio:
 ```text
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 En Windows, los binarios se llaman `Compiladores.exe` (interfaz), `compilador_lp.exe`, `test_lexer.exe` y `test_parser.exe`. En Linux no tienen extensión `.exe` y no se genera `Compiladores`.
@@ -40,13 +43,11 @@ En Windows, los binarios se llaman `Compiladores.exe` (interfaz), `compilador_lp
 ## Uso
 
 ```text
-compilador_lp --no-run tests/entregable2_integral.lp
-compilador_lp tests/entregable2_integral.lp
-test_lexer
-test_parser
+./build/compilador_lp --no-run tests/entregable2_integral.lp
+./build/compilador_lp tests/entregable2_integral.lp
 ```
 
-En Windows, anteponer `build\` o la ruta real de compilación a cada ejecutable. `--no-run` analiza y genera reportes sin ejecutar el programa. Si no se indica un archivo, la consola busca `input/ejemplo.lp`. Los reportes se guardan en `output/` del directorio desde el que se inicia el ejecutable: `tokens.txt`, `tabla_simbolos.txt`, `ast.txt`, `ast.svg`, `errores.txt` y, al ejecutar, `ejecucion.txt`. La consola devuelve código 0 si todo fue correcto, 1 ante errores de entrada, 2 ante errores del programa y 3 si no pudo guardar reportes.
+En Windows con Ninja y MinGW, use `.\build\compilador_lp.exe`. `--no-run` analiza y genera reportes sin ejecutar el programa. Si se omite la ruta, la consola busca `input/ejemplo.lp` y usa un ejemplo interno cuando ese archivo falta. Los reportes se guardan en `output/` del directorio de trabajo. `ejecucion.txt` identifica el resultado del intérprete o el motivo por el que se omitió la ejecución. La consola devuelve `0` si el proceso fue correcto, `1` ante errores de entrada o argumentos, `2` ante errores del programa y `3` si falla la escritura de los reportes.
 
 En la interfaz de Windows, el botón **Analizar** abre la pestaña **AST Gráfico**. La raíz aparece arriba y cada nivel de hijos se distribuye debajo de su padre. La vista comienza ajustada para mostrar el árbol completo. `Ctrl` más rueda amplía alrededor del puntero; las barras recorren el árbol cuando está ampliado. **Ajustar AST** o un doble clic recupera la vista completa. Al señalar un nodo aparece su nombre y línea en la parte superior. La interfaz también guarda `output/ast.svg`, que puede abrirse en un navegador o visor SVG; `output/ast.txt` conserva una versión textual para inspección rápida. El grafo se genera sin instalar Graphviz ni otra dependencia externa.
 
@@ -59,6 +60,15 @@ cmake --build cmake-build-release-portable
 ```
 
 El resultado es `dist/Compiladores-portable-windows-x64-arbol-completo.zip`.
+
+## Docker
+
+```sh
+docker compose build compilador
+docker compose run --rm compilador --no-run input/ejemplo.lp
+```
+
+Compose monta `input/` para la entrada y `output/` para los reportes. La compilación de la imagen ejecuta ambas suites mediante CTest. [Validación en GitHub Actions](.github/workflows/validacion.yml).
 
 ## Sintaxis implementada
 
@@ -87,6 +97,6 @@ void main() {
 
 - `for` se reconoce como palabra reservada en el analizador léxico, pero no tiene producción sintáctica implementada.
 - El proyecto analiza sintaxis y ejecuta programas básicos; no implementa una comprobación semántica completa de tipos o usos de identificadores.
-- En la ejecución actual, `scanf` no solicita datos por teclado: asigna un valor inicial de cero. Para revisar la sintaxis de programas con lectura, usar `--no-run`.
-- La conversión de PDF requiere Microsoft Word instalado en Windows. Para la entrega y las pruebas se recomienda usar archivos `.lp`.
+- `scanf` simula la lectura asignando cero al destino, incluidos los elementos de arreglos. Use `--no-run` para revisar solo la sintaxis.
+- `.lp` y `.txt` funcionan en Windows y Linux. La importación de `.docx` y `.pdf` está implementada para Windows. El PDF requiere Microsoft Word.
 - El intérprete limita el número de pasos para evitar ciclos indefinidos.

@@ -381,44 +381,37 @@ RuntimeValue Interpreter::ejecutarComando(shared_ptr<ASTNode> cmd, shared_ptr<En
 
 void Interpreter::ejecutarAsignacion(shared_ptr<AssignNode> asign, shared_ptr<Environment> env) {
     RuntimeValue val = evaluarExpresion(asign->expresion, env);
-
-    if (asign->indices.empty()) {
-        /* Asignacion simple: id = expr */
-        if (!env->asignar(asign->id, val)) {
-            /* Si no estaba asignada, definirla */
-            env->definir(asign->id, val);
-        }
-    } else {
-        /* Asignacion en arreglo: arr[i][j] = val */
-        RuntimeValue actualArr;
-        if (!env->obtener(asign->id, actualArr)) {
-            reportarErrorRuntime("Variable de arreglo no declarada: '" + asign->id + "'", asign->linea);
-            return;
-        }
-
-        /* Evaluar indices */
-        vector<long long> idxs;
-        for (const auto& idxExpr : asign->indices) {
-            RuntimeValue idxVal = evaluarExpresion(idxExpr, env);
-            idxs.push_back(idxVal.toInt());
-        }
-
-        /* Navegar arreglo y asignar */
-        RuntimeValue* cursor = &actualArr;
-        for (size_t k = 0; k < idxs.size(); ++k) {
-            long long i = idxs[k];
-            if (cursor->tipo != RuntimeType::VAL_ARRAY || i < 0 || i >= static_cast<long long>(cursor->arreglo.size())) {
-                reportarErrorRuntime("Indice de arreglo fuera de rango (" + to_string(i) + ")", asign->linea);
-                return;
-            }
-            if (k + 1 == idxs.size()) {
-                cursor->arreglo[i] = val;
-            } else {
-                cursor = &(cursor->arreglo[i]);
-            }
-        }
-        env->asignar(asign->id, actualArr);
+    if (!escribirDestino(asign->id, asign->indices, val, asign->linea, env) && asign->indices.empty()) {
+        env->definir(asign->id, val);
     }
+}
+
+bool Interpreter::escribirDestino(const string& nombre, const vector<shared_ptr<ExprNode>>& indices,
+                                  const RuntimeValue& valor, int linea, shared_ptr<Environment> env) {
+    if (indices.empty()) return env->asignar(nombre, valor);
+
+    RuntimeValue arreglo;
+    if (!env->obtener(nombre, arreglo)) {
+        reportarErrorRuntime("Variable de arreglo no declarada: '" + nombre + "'", linea);
+        return false;
+    }
+
+    vector<long long> posiciones;
+    for (const auto& indice : indices) {
+        posiciones.push_back(evaluarExpresion(indice, env).toInt());
+    }
+
+    RuntimeValue* destino = &arreglo;
+    for (long long posicion : posiciones) {
+        if (destino->tipo != RuntimeType::VAL_ARRAY || posicion < 0 ||
+            posicion >= static_cast<long long>(destino->arreglo.size())) {
+            reportarErrorRuntime("Indice de arreglo fuera de rango (" + to_string(posicion) + ")", linea);
+            return false;
+        }
+        destino = &destino->arreglo[posicion];
+    }
+    *destino = valor;
+    return env->asignar(nombre, arreglo);
 }
 
 void Interpreter::ejecutarIf(shared_ptr<IfNode> ifNode, shared_ptr<Environment> env) {
@@ -449,9 +442,13 @@ void Interpreter::ejecutarPrintln(shared_ptr<PrintlnNode> printNode, shared_ptr<
 
 void Interpreter::ejecutarScanf(shared_ptr<ScanfNode> scanfNode, shared_ptr<Environment> env) {
     for (const auto& term : scanfNode->terminos) {
-        /* En ejecucion no interactiva se asigna un valor por defecto o 0 */
-        RuntimeValue valDef = RuntimeValue::makeInt(0);
-        env->asignar(term.id, valDef);
+        /* La entrada simulada escribe cero en cada destino. */
+        if (!escribirDestino(term.id, term.dimensiones, RuntimeValue::makeInt(0), scanfNode->linea, env)) {
+            if (term.dimensiones.empty()) {
+                reportarErrorRuntime("Destino de scanf no declarado: '" + term.id + "'", scanfNode->linea);
+            }
+            return;
+        }
     }
 }
 

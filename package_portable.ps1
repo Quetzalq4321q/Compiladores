@@ -20,7 +20,7 @@ foreach ($name in @("Compiladores.exe", "compilador_lp.exe")) {
 }
 
 $cache = Get-Content (Join-Path $build "CMakeCache.txt")
-$compilerEntry = $cache | Where-Object { $_ -match '^CMAKE_CXX_COMPILER:(FILEPATH|STRING)=' } | Select-Object -First 1
+$compilerEntry = $cache | Where-Object { $_ -match '^CMAKE_CXX_COMPILER:[^=]+=' } | Select-Object -First 1
 if (-not $compilerEntry) { throw "No se encontro el compilador en CMakeCache.txt" }
 $compiler = ($compilerEntry -split '=', 2)[1]
 $mingwBin = Split-Path $compiler -Parent
@@ -38,6 +38,10 @@ Copy-Item (Join-Path $root "input") $stage -Recurse
 Copy-Item (Join-Path $root "tests") $stage -Recurse
 foreach ($doc in @("README.md", "MANUAL_USUARIO.md", "INFORME_ENTREGABLE2.md", "CHANGELOG.md")) {
     Copy-Item (Join-Path $root $doc) $stage
+}
+$docsStage = New-Item -ItemType Directory -Path (Join-Path $stage "docs")
+foreach ($doc in @("INFORME_FINAL.md", "Informe_Final_Compiladores_LP.docx")) {
+    Copy-Item (Join-Path $root "docs\$doc") $docsStage.FullName
 }
 foreach ($dll in @("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll")) {
     $source = Join-Path $mingwBin $dll

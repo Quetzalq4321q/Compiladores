@@ -15,10 +15,12 @@ g++ -std=c++20 -O3 ^
     src/FileConverter.cpp ^
     src/ErrorHandler.cpp ^
     src/AST.cpp ^
+    src/ASTGraph.cpp ^
+    src/ASTGraphView.cpp ^
     src/Parser.cpp ^
     src/Interpreter.cpp ^
     -I src ^
-    -lgdi32 -lcomctl32 -lcomdlg32 -mwindows ^
+    -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -mwindows ^
     -static-libgcc -static-libstdc++ ^
     -o Compiladores.exe
 
