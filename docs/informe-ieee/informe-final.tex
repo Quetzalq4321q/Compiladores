@@ -4,7 +4,7 @@
 \usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
 \usepackage{graphicx,booktabs,array,tabularx,amsmath}
 \usepackage{listings}
-\usepackage{microtype}
+\usepackage{microtype,balance}
 \usepackage[hidelinks]{hyperref}
 \urlstyle{tt}
 \hypersetup{pdftitle={Compiladores LP: informe técnico final},pdfauthor={Gabriel Andre Pajuelo Aranibar; Armando Manuel Enriquez Eguiluz; Victor Gabriel Lupinta Flores}}
@@ -12,6 +12,7 @@
 \renewcommand{\refname}{Referencias}
 \addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
 \newcommand{\fuente}{https://github.com/Quetzalq4321q/Compiladores/blob/449b2205ff498839a37154d1a78b1dc91135213b}
+\newcommand{\versionsem}{https://github.com/Quetzalq4321q/Compiladores/blob/v2.4.0}
 \newcommand{\commit}[1]{\href{https://github.com/Quetzalq4321q/Compiladores/commit/#1}{\texttt{#1}}}
 \newcommand{\codigo}[1]{\texttt{#1}}
 \newcommand{\produccion}[2]{%
@@ -25,7 +26,7 @@
 \setlength{\emergencystretch}{1.25em}
 
 \title{\texorpdfstring{\includegraphics[height=1.4cm]{logo_lasalle.png}\\[0.35em]}{}%
-Compiladores LP: informe técnico final y validación de la gramática LL(1)}
+Compiladores LP: gramática LL(1) y análisis semántico}
 
 \author{\IEEEauthorblockN{Gabriel Andre Pajuelo Aranibar, Armando Manuel Enriquez Eguiluz y Victor Gabriel Lupinta Flores}
 \IEEEauthorblockA{\textit{Papichulko Team}\\ Universidad La Salle\\ Asignatura de Compiladores, diciembre de 2026}}
@@ -37,18 +38,18 @@ Compiladores LP: informe técnico final y validación de la gramática LL(1)}
 \thispagestyle{plain}
 
 \begin{abstract}
-Compiladores LP es una aplicación C++20 que recibe código fuente, clasifica sus lexemas, registra identificadores, verifica la sintaxis, construye un árbol de sintaxis abstracta y ejecuta los programas aceptados mediante un intérprete. Este informe documenta la evolución del repositorio desde septiembre de 2026, contrasta la implementación con la gramática del curso y presenta resultados reproducibles de la revisión final. El perfil predeterminado aplica las producciones del documento de referencia. Un perfil extendido conserva las construcciones de entregas anteriores. La transcripción de la gramática contiene 48 no terminales y 89 alternativas. El cálculo de los conjuntos de predicción no encontró intersecciones entre alternativas del mismo no terminal. El caso integral del perfil del documento produjo el retorno LP \(-16\) y un árbol SVG de 104 nodos. La evaluación incluye diagnóstico sintáctico e interpretación; la comprobación semántica estática queda pendiente.
+Compiladores LP es una aplicación C++20 que valida código fuente mediante análisis léxico, sintáctico y semántico. El intérprete ejecuta los programas aceptados a partir de su árbol de sintaxis abstracta. El informe describe la evolución del proyecto, la gramática de 48 no terminales y 89 alternativas y la fase semántica incorporada en v2.4.0. La comprobación predictiva de la gramática obtuvo conjuntos disjuntos para las alternativas de cada no terminal. El analizador semántico registra tipos, anchos, ámbitos y desplazamientos, y aplica diez reglas de validación. Cada regla tiene un archivo de implementación y un ejemplo ejecutable por separado. Las pruebas verifican el rechazo de los diez casos negativos y la promoción de \codigo{int} a \codigo{float} en un caso integral.
 \end{abstract}
 
 \begin{IEEEkeywords}
-análisis léxico, gramática LL(1), descenso recursivo, árbol de sintaxis abstracta, interpretación, lenguaje LP.
+gramática LL(1), análisis semántico, tabla de símbolos, desplazamiento, interpretación, lenguaje LP.
 \end{IEEEkeywords}
 
 \section{Alcance y método de revisión}
 
 El objetivo es entregar un sistema que permita analizar y ejecutar programas LP, inspeccionar su estructura y reproducir los resultados. La consola \codigo{compilador\_lp} se construye en Windows y Linux. El ejecutable \codigo{Compiladores.exe} presenta el editor, los reportes, la vista gráfica y la salida del intérprete en Windows.
 
-Se contrastaron tres fuentes. La gramática del curso fija las producciones del perfil predeterminado \cite{gramatica}. El código fuente y las pruebas permiten observar los efectos de cada regla. Los commits, etiquetas y el registro de cambios documentan la secuencia de entregas \cite{historial,cambios}. La revisión abarca la rama \codigo{codex/revision-final-lp} y toma \commit{247ff4d} como punto de partida. Los tres integrantes corresponden a la autoría del informe. Las fases y sus cambios se describen a nivel de equipo.
+La gramática del curso fija las producciones del perfil predeterminado \cite{gramatica} y el esquema de reglas semánticas establece los tipos, anchos y restricciones de la nueva etapa \cite{esquemasemantico}. El código fuente y las pruebas permiten observar los efectos de cada regla. Los commits, etiquetas y el registro de cambios documentan la evolución de la aplicación \cite{historial,cambios}. Las contribuciones se describen a nivel de equipo.
 
 \section{Evolución del proyecto}
 
@@ -70,14 +71,15 @@ Fecha & Evidencia y resultado \\
 17 nov. & \commit{f07551f}. Entregable 2, recuperación y pruebas de expresiones. \commit{bf5a2c6}. Grafo SVG y vista nativa. Etiquetas \codigo{v2.2.0} y \codigo{v2.3.0}. \\
 24 nov. & \commit{21e2fd5}, etiqueta \codigo{v2.3.1}. Disposición vertical, ajuste del árbol completo y ampliación centrada en el puntero. \\
 14 dic. & \commit{691c8f1} y \commit{247ff4d}. Corrección de \codigo{scanf} indexado, reportes de CLI, validación continua y primera edición del informe final. \\
-Revisión actual & Alineación con el documento LL(1), pruebas de ambos perfiles y edición final en LaTeX. \\
+14 dic. & \commit{449b220}. Alineación con el documento LL(1), perfiles de gramática y edición del informe en LaTeX. \\
+15 dic. & v2.4.0. Tabla semántica y reglas S1 a S10, con un archivo de código y un caso LP por regla. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Arquitectura y nombres del código}
 
-El recorrido de una fuente LP comienza en \codigo{src/cli\_main.cpp} o \codigo{src/main.cpp}. La aplicación comprueba la entrada, obtiene el texto y ejecuta \codigo{Lexer::analizar()}. A continuación, entrega el vector de \codigo{Token} a \codigo{Parser::parsear()}; el parser consume tokens ya clasificados. Las dos interfaces calculan la aceptación a partir de los errores léxicos y sintácticos. \codigo{ASTGraph::fromProgram()} transforma el árbol en nodos y conexiones aptos para SVG y WinAPI. \codigo{Interpreter::ejecutar()} solo se invoca después de un análisis aceptado y cuando se solicita ejecución \cite{codigo,pruebas}.
+La CLI y WinAPI validan la entrada y ejecutan \codigo{Lexer::analizar()}. El vector de \codigo{Token} alimenta el descenso recursivo de \codigo{Parser::parsear()}. Si las dos primeras fases concluyen sin errores, \codigo{SemanticAnalyzer} comprueba el AST. \codigo{ASTGraph::fromProgram()} prepara el grafo para SVG y WinAPI. \codigo{Interpreter::ejecutar()} requiere que las tres fases hayan aceptado el programa y que se solicite su ejecución \cite{codigo,pruebas}.
 
 \subsection{Entrada, tokenización y tabla de símbolos}
 
@@ -139,19 +141,57 @@ main() {
 \end{lstlisting}
 \end{minipage}
 
+\section{Análisis semántico}
+
+\subsection{Firmas, ámbito y almacenamiento}
+
+El analizador registra primero las firmas de todas las funciones. Después valida sus cuerpos, lo que permite resolver llamadas a funciones escritas más adelante. Los parámetros y las variables de primer nivel comparten ámbito. Cada bloque anidado abre otro ámbito. La búsqueda empieza por el más cercano y continúa hacia sus padres. Una redeclaración en el mismo ámbito se rechaza; un bloque hijo puede declarar un nombre propio.
+
+La tabla semántica guarda nombre, categoría, tipo, contexto y línea. Los anchos lógicos de \codigo{char}, \codigo{float}, \codigo{int} y \codigo{boolean} son, respectivamente, 1, 8, 4 y 1. Un arreglo multiplica el ancho base por todas sus dimensiones y conserva su forma, por ejemplo \codigo{array(2, array(3, int))}. El cálculo comprueba dimensiones nulas y desbordamientos. Cada función empieza con desplazamiento cero; los parámetros se registran antes que las variables. Los bloques anidados comparten el contador de su función. La extensión \codigo{string} usa una ranura lógica de ocho unidades.
+
+En el ejemplo de demostración, \codigo{n} y \codigo{escala} ocupan los desplazamientos 0 y 4 de \codigo{calcular}. \codigo{letra} y \codigo{activo} comienzan en 12 y 13. Las matrices de enteros \codigo{matriz} y \codigo{copia} tienen ancho 24 y comienzan en 14 y 38. La variable \codigo{n} del bloque hijo recibe desplazamiento 62. \codigo{main} inicia su propio contador en cero.
+
+\subsection{Validaciones y diagnóstico}
+
+La Tabla~\ref{tab:semantica} describe las diez reglas. Cada entrada enlaza un caso LP y existe un archivo C++ correspondiente en \path{src/semantica/}. Una incompatibilidad produce un código de regla, la línea y la explicación. El recorrido continúa para encontrar errores independientes. En ambos perfiles, el programa inválido se queda en la etapa de análisis. \codigo{--no-run} también aplica las diez reglas.
+
+\begin{table}[!t]
+\caption{Una regla y un caso LP por fila}
+\label{tab:semantica}
+\centering\footnotesize
+\begin{tabularx}{\columnwidth}{@{}L{0.12\columnwidth} Y@{}}
+\toprule
+Caso & Regla comprobada \\
+\midrule
+\href{\versionsem/tests/semantica/S01_ambito_visible.lp}{S1} & Cada variable se resuelve en un ámbito visible. \\
+\href{\versionsem/tests/semantica/S02_declaraciones.lp}{S2} & Se permite una declaración de cada nombre por ámbito. \\
+\href{\versionsem/tests/semantica/S03_asignacion.lp}{S3} & El tipo de la expresión debe ser compatible con el destino. \\
+\href{\versionsem/tests/semantica/S04_aritmetica.lp}{S4} & La aritmética requiere operandos numéricos. \\
+\href{\versionsem/tests/semantica/S05_logica.lp}{S5} & Los operadores lógicos requieren booleanos. \\
+\href{\versionsem/tests/semantica/S06_comparaciones.lp}{S6} & La comparación requiere tipos compatibles y produce un booleano. \\
+\href{\versionsem/tests/semantica/S07_condiciones.lp}{S7} & Las condiciones de \codigo{if} y \codigo{while} deben ser booleanas. \\
+\href{\versionsem/tests/semantica/S08_indices.lp}{S8} & Los índices deben ser enteros y corresponder a las dimensiones. \\
+\href{\versionsem/tests/semantica/S09_llamadas.lp}{S9} & La llamada comprueba cantidad y tipos de argumentos. \\
+\href{\versionsem/tests/semantica/S10_retorno.lp}{S10} & El valor retornado debe corresponder al tipo de la función. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La promoción de \codigo{int} a \codigo{float} se aplica en asignaciones, llamadas y retornos. Una función con valor de retorno debe cubrir sus rutas de salida. El análisis considera que un bucle puede completar cero iteraciones. \codigo{main()} admite un retorno entero opcional y usa cero cuando termina normalmente. El perfil extendido conserva esa convención para \codigo{void main()}.
+
 \section{Interpretación y límites}
 
 \codigo{RuntimeValue} representa enteros, flotantes, caracteres, booleanos, cadenas, arreglos y \codigo{void}. \codigo{Environment} administra variables mediante entornos encadenados. El intérprete evalúa el programa desde \codigo{main}, ejecuta bloques y llamadas, aplica cortocircuito lógico y acumula la salida de \codigo{println}. El AST conserva las dimensiones de una declaración formal en el tipo. Al ejecutar \codigo{int[2][3] tabla, copia;}, se crean dos arreglos de dos por tres, con almacenamiento independiente. En la sintaxis histórica también se admiten dimensiones después del identificador.
 
-\codigo{scanf} simula una entrada de cero. En un destino como \codigo{tabla[indice][2]}, el intérprete evalúa ambos índices, comprueba sus límites y escribe el cero en el elemento seleccionado. La ejecución registra errores como división por cero, llamada inexistente e índice fuera de rango. El límite de pasos protege contra la ejecución indefinida de ciclos accidentales.
+\codigo{scanf} simula la entrada con el cero o valor vacío del tipo de destino. En \codigo{tabla[indice][2]}, el intérprete evalúa los índices y comprueba sus límites. La división por cero y el índice fuera de rango aparecen como errores de ejecución. El límite de pasos acota los ciclos accidentales.
 
-La comprobación semántica estática queda pendiente. Una fase adicional tendría que resolver declaraciones por ámbito a partir del AST, verificar duplicados y usos, comprobar tipos de asignación y retorno, validar argumentos y decidir la compatibilidad de dimensiones. La tabla de símbolos léxica cumple una función de trazabilidad de nombres. Los tipos de \codigo{RuntimeValue} pertenecen a la evaluación en ejecución. La gramática tampoco define una producción para \codigo{for}.
+La gramática carece de una producción para \codigo{for} o para conversiones explícitas. La tabla semántica calcula anchos lógicos y el intérprete conserva su propia representación de valores. El tamaño admitido durante interpretación depende del límite de almacenamiento del motor.
 
 \section{Verificación y reproducción}
 
 \subsection{Pruebas y resultados}
 
-La suite \codigo{lexer} valida tokens, operadores, comentarios, errores y el registro de identificadores. La suite \codigo{parser} conserva los casos de las entregas previas en el perfil extendido e incorpora 7 entradas aceptadas y 22 rechazadas en el perfil del documento. Entre los rechazos se comprueban \codigo{void main()}, \codigo{return;}, \codigo{println(1+2)}, una asignación indexada y las declaraciones locales posteriores a un comando. También se verifican la construcción del AST parcial y la ejecución de arreglos declarados en el tipo.
+La suite \codigo{lexer} valida tokens, operadores, comentarios y el registro de identificadores. La suite \codigo{parser} cubre 7 entradas aceptadas y 22 rechazadas del perfil del documento, además de los casos históricos. La suite \codigo{semantic} ejecuta los diez ejemplos por separado y verifica los tipos, ámbitos, anchos, desplazamientos, promoción numérica y recuperación de errores independientes.
 
 \begin{table}[!t]
 \caption{Evidencia en Windows x64}
@@ -161,8 +201,9 @@ La suite \codigo{lexer} valida tokens, operadores, comentarios, errores y el reg
 \toprule
 Comprobación & Resultado observado \\
 \midrule
-CTest en Release & Dos suites aprobadas con MinGW GCC 15.2.0. Se construyeron la CLI, WinAPI y los ejecutables de prueba. \\
-WinAPI & Se verificó la selección de ambos perfiles y la ejecución del ejemplo inicial en Documento LP. \\
+CTest en Release & Tres suites aprobadas con MinGW GCC 15.2.0. Se construyeron la CLI, WinAPI y los ejecutables de prueba. \\
+Semántica válida & El caso de tipos y offsets imprime \codigo{1.5 1.5 false}. \\
+Casos S1 a S10 & Cada entrada supera la sintaxis y activa su propio diagnóstico semántico. \\
 Integral del documento & CLI 0, impresión \codigo{Valor: 14 0 0 1.5}, retorno LP \(-16\), SVG con 104 nodos y 103 conexiones. \\
 Integral previo con \codigo{--extendido} & CLI 0, impresión \codigo{Valor: 15}, retorno LP \(-16\), SVG con 73 nodos y 72 conexiones. \\
 Integral previo con el perfil predeterminado & CLI 2 y diagnóstico sintáctico de rechazo. \\
@@ -185,26 +226,30 @@ cd build
   ../tests/gramatica_documento_integral.lp
 ./compilador_lp --extendido \
   ../tests/entregable2_integral.lp
+./compilador_lp --no-run \
+  ../tests/semantica/S03_asignacion.lp
 \end{lstlisting}
 \end{minipage}
 
-La CLI deposita \codigo{tokens.txt}, \codigo{tabla\_simbolos.txt}, \codigo{ast.txt}, \codigo{ast.svg}, \codigo{errores.txt} y \codigo{ejecucion.txt} en \codigo{output/}. El código de proceso es 0 cuando el flujo concluye correctamente, 1 ante errores de entrada o argumentos, 2 ante errores del programa y 3 si falla la escritura de reportes. El retorno del programa LP aparece aparte en \codigo{ejecucion.txt}. GitHub Actions compila en Linux, ejecuta CTest, prueba ambos perfiles y arranca la imagen Docker \cite{validacion}. El paquete portátil reúne la CLI, la interfaz WinAPI, los ejemplos y el informe.
+La CLI deposita los reportes en \codigo{output/}. \codigo{tabla\_simbolos.txt} contiene el registro léxico y \codigo{tabla\_semantica.txt} las declaraciones con sus atributos. \codigo{errores.txt} reúne las tres fases. Para un programa semánticamente inválido, la CLI devuelve 2 y deja la ejecución marcada como omitida. GitHub Actions compila en Linux, ejecuta CTest, prueba ambos perfiles y arranca la imagen Docker \cite{validacion}. El paquete portátil reúne la CLI, la interfaz WinAPI, los ejemplos y el informe.
 
 \section{Conclusiones}
 
-La evolución del repositorio convirtió el escáner inicial en una herramienta de análisis e interpretación con salidas inspeccionables. La revisión valida la sintaxis del documento LL(1) como comportamiento predeterminado y mantiene reproducibles las entregas anteriores mediante el perfil extendido. El caso integral traza la precedencia, las funciones, los arreglos y el control de flujo hasta un resultado concreto. El siguiente nivel de validación del lenguaje corresponde al análisis semántico estático del AST.
+La versión v2.4.0 valida el AST antes de interpretarlo. Los diagnósticos identifican qué regla incumple cada programa, y la tabla semántica permite seguir el cálculo de contextos, anchos y desplazamientos. Los casos individuales permiten explicar cada regla durante una demostración. El ejemplo integral confirma la coordinación entre el análisis de tipos y la ejecución.
 
 \appendix[Gramática de referencia completa]
 Las producciones mantienen los no terminales y terminales del documento, con \(\varepsilon\) para la cadena vacía. La barra separa alternativas; \codigo{\textbar\textbar} es el terminal OR. El inicio es \codigo{PROGRAMA} y todo programa debe consumir la entrada hasta el fin de archivo.
 \input{gramatica-lp.tex}
 
+\balance
 \begin{thebibliography}{00}
 \bibitem{gramatica} \emph{Gramática del Lenguaje LP}, documento de referencia del curso, archivo \codigo{Gramatica\_LP\_LL1.docx}, s. f.
+\bibitem{esquemasemantico} \href{https://docs.google.com/document/d/1-sorAOP8NaIBCje2aix6KjbRl4PBt1d_/edit}{\emph{Reglas semánticas del lenguaje LP}}, esquema de traducción y reglas complementarias del curso, 2026.
 \bibitem{historial} Compiladores LP, \href{https://github.com/Quetzalq4321q/Compiladores/commits/main/}{Historial de commits} y \href{https://github.com/Quetzalq4321q/Compiladores/releases}{versiones publicadas}, 2026.
 \bibitem{cambios} Compiladores LP, \href{\fuente/CHANGELOG.md}{Registro de cambios}, 2026.
 \bibitem{codigo} Compiladores LP, \href{\fuente/src/Parser.cpp}{\codigo{Parser.cpp}}, \href{\fuente/src/Lexer.cpp}{\codigo{Lexer.cpp}}, \href{\fuente/src/SymbolTable.cpp}{\codigo{SymbolTable.cpp}}, \href{\fuente/src/Interpreter.cpp}{\codigo{Interpreter.cpp}} y \href{\fuente/src/ASTGraph.cpp}{\codigo{ASTGraph.cpp}}, revisión final, 2026.
-\bibitem{pruebas} Compiladores LP, \href{\fuente/tests/test_lexer.cpp}{suite léxica}, \href{\fuente/tests/test_parser.cpp}{suite sintáctica} y \href{\fuente/tests/gramatica_documento_integral.lp}{ejemplo integral del documento}, 2026.
-\bibitem{validacion} Compiladores LP, \href{\fuente/.github/workflows/validacion.yml}{flujo de validación} y \href{https://github.com/Quetzalq4321q/Compiladores/pull/1/checks}{resultados del pull request}, 2026.
+\bibitem{pruebas} Compiladores LP, \href{\versionsem/tests/test_semantic.cpp}{suite semántica} y \href{\versionsem/tests/semantica/README.md}{casos individuales S1 a S10}, 2026.
+\bibitem{validacion} Compiladores LP, \href{\versionsem/.github/workflows/validacion.yml}{flujo de validación} y \href{https://github.com/Quetzalq4321q/Compiladores/releases/tag/v2.4.0}{release v2.4.0}, 2026.
 \end{thebibliography}
 
 \end{document}

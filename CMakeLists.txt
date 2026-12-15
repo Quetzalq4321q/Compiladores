@@ -1,7 +1,7 @@
 # Configura los ejecutables de analisis, interfaz y pruebas de LP.
 cmake_minimum_required(VERSION 3.20)
 
-project(Compiladores LANGUAGES CXX)
+project(Compiladores VERSION 2.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,20 @@ if (WIN32 AND MINGW)
         file(COPY "${WINPTHREAD_DLL}" DESTINATION "${CMAKE_BINARY_DIR}")
     endif()
 endif()
+
+add_library(lp_semantica STATIC
+        src/SemanticAnalyzer.cpp
+        src/semantica/S01_ambito_visible.cpp
+        src/semantica/S02_declaraciones.cpp
+        src/semantica/S03_asignacion.cpp
+        src/semantica/S04_aritmetica.cpp
+        src/semantica/S05_logica.cpp
+        src/semantica/S06_comparaciones.cpp
+        src/semantica/S07_condiciones.cpp
+        src/semantica/S08_indices.cpp
+        src/semantica/S09_llamadas.cpp
+        src/semantica/S10_retorno.cpp
+)
 
 # 1. Aplicacion principal con interfaz visual (Windows WinAPI con 6 Pestanas y Ejecucion)
 if (WIN32)
@@ -34,7 +48,7 @@ if (WIN32)
             src/Interpreter.cpp
             res/resource.rc
     )
-    target_link_libraries(Compiladores comctl32 comdlg32 ole32 gdi32)
+    target_link_libraries(Compiladores lp_semantica comctl32 comdlg32 ole32 gdi32)
 endif()
 
 # 2. Aplicacion de linea de comandos CLI (Multiplataforma: Linux / Docker / Windows)
@@ -50,6 +64,7 @@ add_executable(compilador_lp
         src/Parser.cpp
         src/Interpreter.cpp
 )
+target_link_libraries(compilador_lp lp_semantica)
 
 # 3. Suite de pruebas unitarias del Analizador Lexico
 add_executable(test_lexer
@@ -73,15 +88,29 @@ add_executable(test_parser
         src/Interpreter.cpp
 )
 
+add_executable(test_semantic
+        tests/test_semantic.cpp
+        src/Token.cpp
+        src/Lexer.cpp
+        src/SymbolTable.cpp
+        src/AST.cpp
+        src/Parser.cpp
+        src/Interpreter.cpp
+)
+target_link_libraries(test_semantic lp_semantica)
+
 # Las comprobaciones assert de las pruebas deben ejecutarse tambien en Release.
 if (MSVC)
     target_compile_options(test_lexer PRIVATE /UNDEBUG)
     target_compile_options(test_parser PRIVATE /UNDEBUG)
+    target_compile_options(test_semantic PRIVATE /UNDEBUG)
 else()
     target_compile_options(test_lexer PRIVATE -UNDEBUG)
     target_compile_options(test_parser PRIVATE -UNDEBUG)
+    target_compile_options(test_semantic PRIVATE -UNDEBUG)
 endif()
 
 enable_testing()
 add_test(NAME lexer COMMAND test_lexer)
 add_test(NAME parser COMMAND test_parser)
+add_test(NAME semantic COMMAND test_semantic "${CMAKE_CURRENT_SOURCE_DIR}/tests/semantica")

@@ -1,6 +1,6 @@
 # Compiladores LP
 
-Analizador léxico y sintáctico para programas LP, con construcción de un árbol de sintaxis abstracta (AST), diagnósticos y ejecución básica mediante intérprete. El ejecutable de consola procesa un archivo `.lp` de principio a fin; en Windows también hay una interfaz gráfica.
+Compiladores LP analiza programas `.lp` en tres etapas, genera un árbol de sintaxis abstracta (AST) e interpreta los programas aceptados. La consola funciona en Windows y Linux. Windows también ofrece una interfaz gráfica WinAPI.
 
 El [informe técnico final de Papichulko Team (PDF)](docs/Informe_Final_Compiladores_LP.pdf) documenta el historial, la gramática LL(1), la implementación y las pruebas. El [índice de la entrega](docs/INFORME_FINAL.md) enlaza las fuentes LaTeX y los ejemplos. Para operar la interfaz, consulte el [manual de usuario](MANUAL_USUARIO.md).
 
@@ -12,6 +12,7 @@ El [informe técnico final de Papichulko Team (PDF)](docs/Informe_Final_Compilad
 | `src/Lexer.*` | Convierte el texto fuente en tokens y registra errores léxicos. |
 | `src/SymbolTable.*` | Almacena los identificadores encontrados por el analizador léxico. |
 | `src/Parser.*` | Aplica la gramática por descenso recursivo, recupera errores y construye el AST. |
+| `src/SemanticAnalyzer.*`, `src/semantica/` | Registran tipos, ámbitos y desplazamientos. Un archivo C++ por regla comprueba S1–S10. |
 | `src/AST.*` | Define los nodos del programa y su representación textual en árbol. |
 | `src/ASTGraph.*` | Transforma los nodos del AST en un grafo y exporta una imagen SVG. |
 | `src/ASTGraphView.*` | Dibuja el grafo en la interfaz de Windows con desplazamiento y ampliación. |
@@ -20,7 +21,7 @@ El [informe técnico final de Papichulko Team (PDF)](docs/Informe_Final_Compilad
 | `src/FileConverter.*` | Lee archivos de entrada admitidos por la aplicación. |
 | `src/cli_main.cpp` | Coordina lectura, análisis, salida de consola y archivos de reporte. |
 | `src/main.cpp` | Implementa la interfaz gráfica para Windows. |
-| `tests/test_lexer.cpp`, `tests/test_parser.cpp` | Verifican el análisis léxico, sintáctico, AST e intérprete. |
+| `tests/test_lexer.cpp`, `tests/test_parser.cpp`, `tests/test_semantic.cpp` | Verifican tokens, sintaxis, AST, semántica e interpretación. |
 
 Los archivos `.lp` de `tests/` incluyen ejemplos válidos e inválidos. `INFORME_ENTREGABLE2.md` resume la arquitectura, las decisiones y las limitaciones. `CHANGELOG.md` registra las modificaciones.
 
@@ -38,7 +39,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-En Windows, los binarios se llaman `Compiladores.exe` (interfaz), `compilador_lp.exe`, `test_lexer.exe` y `test_parser.exe`. En Linux no tienen extensión `.exe` y no se genera `Compiladores`.
+En Windows, los binarios se llaman `Compiladores.exe`, `compilador_lp.exe`, `test_lexer.exe`, `test_parser.exe` y `test_semantic.exe`. Linux genera la CLI y las pruebas como ejecutables sin extensión.
 
 ## Uso
 
@@ -52,15 +53,15 @@ En Windows con Ninja y MinGW, use `.\build\compilador_lp.exe`. `--no-run` analiz
 
 En la interfaz de Windows, el botón **Analizar** abre la pestaña **AST Gráfico**. La raíz aparece arriba y cada nivel de hijos se distribuye debajo de su padre. La vista comienza ajustada para mostrar el árbol completo. `Ctrl` más rueda amplía alrededor del puntero; las barras recorren el árbol cuando está ampliado. **Ajustar AST** o un doble clic recupera la vista completa. Al señalar un nodo aparece su nombre y línea en la parte superior. La interfaz también guarda `output/ast.svg`, que puede abrirse en un navegador o visor SVG; `output/ast.txt` conserva una versión textual para inspección rápida. El grafo se genera sin instalar Graphviz ni otra dependencia externa.
 
-Para probar el ZIP portátil en Windows x64, extraerlo completo en una carpeta con permisos de escritura y abrir `abrir_gui.bat` o `ejecutar_cli.bat`. El paquete se genera después de compilar en modo Release:
+Para probar el [ZIP portátil del release](https://github.com/Quetzalq4321q/Compiladores/releases/tag/v2.4.0) en Windows x64, extráigalo en una carpeta con permisos de escritura y abra `abrir_gui.bat` o `ejecutar_cli.bat`. Genere el paquete después de compilar en modo Release.
 
 ```powershell
 cmake -S . -B cmake-build-release-portable -DCMAKE_BUILD_TYPE=Release
 cmake --build cmake-build-release-portable
-.\package_portable.ps1 -PackageName Compiladores-portable-windows-x64-arbol-completo
+.\package_portable.ps1 -PackageName Compiladores-v2.4.0-windows-x64
 ```
 
-El resultado es `dist/Compiladores-portable-windows-x64-arbol-completo.zip`.
+El resultado es `dist/Compiladores-v2.4.0-windows-x64.zip`.
 
 ## Docker
 
@@ -69,7 +70,7 @@ docker compose build compilador
 docker compose run --rm compilador --no-run input/ejemplo.lp
 ```
 
-Compose monta `input/` para la entrada y `output/` para los reportes. La compilación de la imagen ejecuta ambas suites mediante CTest. [Validación en GitHub Actions](.github/workflows/validacion.yml).
+Compose monta `input/` para la entrada y `output/` para los reportes. La compilación de la imagen ejecuta las tres suites mediante CTest. [Validación en GitHub Actions](.github/workflows/validacion.yml).
 
 ## Sintaxis implementada
 
@@ -94,10 +95,21 @@ main() {
 
 `tests/gramatica_documento_integral.lp` añade lectura, arreglo multidimensional, condicional y ciclo. Para los ejemplos históricos de los entregables 1 y 2, use `--extendido` en consola o **Gramatica → Extendida** en Windows. Ese perfil admite `void main()`, declaraciones con prefijo `func`, `string`, alias léxicos y las extensiones históricas de expresiones e índices. El reporte sintáctico incluye línea, token encontrado, construcción esperada y descripción.
 
+## Análisis semántico
+
+Se aplica a los dos perfiles tras un análisis léxico y sintáctico válido, también con `--no-run`. Si una regla falla, la CLI devuelve `2` y el intérprete queda bloqueado. `errores.txt` identifica la regla y la línea. `tabla_semantica.txt` contiene las declaraciones y sus atributos. `tabla_simbolos.txt` conserva el registro de lexemas del analizador léxico.
+
+Los anchos de `char`, `float`, `int` y `boolean` son 1, 8, 4 y 1. Los arreglos multiplican el ancho base por sus dimensiones. Los parámetros preceden a las variables locales en el cálculo del desplazamiento, que empieza en cero para cada función. Se permite promover `int` a `float`. El retorno opcional de `main()` es un código entero.
+
+```sh
+./build/compilador_lp --no-run tests/semantica/S03_asignacion.lp
+```
+
+El [índice de demostración](tests/semantica/README.md) enlaza los archivos C++ y los ejemplos individuales, con una corrección sugerida en cada `.lp`.
+
 ## Limitaciones conocidas
 
 - `for` se reconoce como palabra reservada en el analizador léxico, pero no tiene producción sintáctica implementada.
-- El proyecto analiza sintaxis y ejecuta programas básicos; no implementa una comprobación semántica completa de tipos o usos de identificadores.
-- `scanf` simula la lectura asignando cero al destino, incluidos los elementos de arreglos. Use `--no-run` para revisar solo la sintaxis.
+- `scanf` simula la lectura con el valor cero o vacío del tipo de destino. Los límites dinámicos de un índice se comprueban al ejecutar.
 - `.lp` y `.txt` funcionan en Windows y Linux. La importación de `.docx` y `.pdf` está implementada para Windows. El PDF requiere Microsoft Word.
 - El intérprete limita el número de pasos para evitar ciclos indefinidos.

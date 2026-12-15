@@ -18,6 +18,17 @@ g++ -std=c++20 -O3 ^
     src/ASTGraph.cpp ^
     src/ASTGraphView.cpp ^
     src/Parser.cpp ^
+    src/SemanticAnalyzer.cpp ^
+    src/semantica/S01_ambito_visible.cpp ^
+    src/semantica/S02_declaraciones.cpp ^
+    src/semantica/S03_asignacion.cpp ^
+    src/semantica/S04_aritmetica.cpp ^
+    src/semantica/S05_logica.cpp ^
+    src/semantica/S06_comparaciones.cpp ^
+    src/semantica/S07_condiciones.cpp ^
+    src/semantica/S08_indices.cpp ^
+    src/semantica/S09_llamadas.cpp ^
+    src/semantica/S10_retorno.cpp ^
     src/Interpreter.cpp ^
     -I src ^
     -lgdi32 -lcomctl32 -lcomdlg32 -lole32 -mwindows ^

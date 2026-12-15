@@ -27,3 +27,11 @@ services:
     image: compiladores-lp:test-parser
     container_name: compilador_lp_tests_parser
     entrypoint: ["/app/test_parser"]
+
+  test-semantic:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: compiladores-lp:latest
+    entrypoint: ["/app/test_semantic"]
+    command: ["/app/tests/semantica"]

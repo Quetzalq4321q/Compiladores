@@ -37,6 +37,17 @@ jobs:
           ./compilador_lp --extendido ../tests/entregable2_invalido_expresion.lp || codigo=$?
           test "$codigo" -eq 2
           grep -F 'PROGRAMA RECHAZADO' output/errores.txt
+          ./compilador_lp ../tests/semantica/valido_tipos_y_offsets.lp
+          grep -F '1.5 1.5 false' output/ejecucion.txt
+          grep -F 'array(2, array(3, int))' output/tabla_semantica.txt
+          for caso in ../tests/semantica/S*.lp; do
+            codigo=0
+            ./compilador_lp --no-run "$caso" || codigo=$?
+            test "$codigo" -eq 2
+            regla=$(basename "$caso" | cut -c2-3)
+            grep -F "[S${regla#0}]" output/errores.txt
+            grep -F 'Ejecucion omitida' output/ejecucion.txt
+          done
       - name: Compilar y probar la imagen Docker
         run: |
           docker build -t compiladores-lp:ci .

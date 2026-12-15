@@ -25,10 +25,11 @@ La aplicación guarda reportes en `output/`. En el ZIP portátil esa carpeta est
 | --- | --- |
 | `tokens.txt` | Secuencia y tabla de tokens. |
 | `tabla_simbolos.txt` | Identificadores registrados por el analizador léxico. |
+| `tabla_semantica.txt` | Declaraciones con su categoría, tipo, ancho, desplazamiento, contexto y línea. |
 | `ast.svg` | Grafo vectorial del AST, abrible en un navegador o visor SVG. |
 | `ast.txt` | Árbol en texto para consulta rápida. |
-| `errores.txt` | Resultado de aceptación o rechazo y detalles de errores. |
-| `ejecucion.txt` | Salida y estado del intérprete. La CLI también indica cuándo omite la ejecución. |
+| `errores.txt` | Diagnósticos de las tres fases. Los semánticos incluyen el código de regla y la línea. |
+| `ejecucion.txt` | Salida y estado del intérprete o motivo de omisión. |
 
 ## Consola
 
@@ -38,10 +39,11 @@ Desde una terminal situada en la carpeta del ZIP:
 compilador_lp.exe --no-run tests\gramatica_documento_integral.lp
 compilador_lp.exe tests\gramatica_documento_integral.lp
 compilador_lp.exe --extendido tests\entregable2_integral.lp
+compilador_lp.exe --no-run tests\semantica\S03_asignacion.lp
 ```
 
-`--no-run` realiza el análisis y genera `ast.svg` sin ejecutar el programa. Si no se indica un archivo, la consola usa `input/ejemplo.lp`. El código de salida es 0 para proceso correcto, 1 para error de entrada, 2 para error del programa y 3 si falla la escritura de reportes.
+`--no-run` ejecuta las tres fases de análisis y genera `ast.svg` sin interpretar el programa. Si no se indica un archivo, la consola usa `input/ejemplo.lp`. El código de salida es 0 para proceso correcto, 1 para error de entrada, 2 para error del programa y 3 si falla la escritura de reportes.
 
 ## Alcance de la lectura
 
-`scanf` simula la lectura asignando cero a la variable o al elemento de arreglo indicado. Un índice fuera de rango se informa en el reporte de ejecución. Para revisar la sintaxis sin ejecutar, use `--no-run`.
+`scanf` simula la lectura con el valor cero o vacío de la variable o elemento indicado. El análisis semántico exige índices enteros y el intérprete informa cuando un índice queda fuera del arreglo. La pestaña **Tabla de símbolos** muestra el registro léxico y la tabla semántica.
