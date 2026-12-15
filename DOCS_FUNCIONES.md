@@ -233,7 +233,7 @@ Clasificación de fallos antes de la etapa de análisis:
 * **Retorno**: Estructura `DiagnosticoEntrada`.
 
 ##### `static std::string generarReporteErrores(const std::vector<Token>& errores)`
-* **Descripción**: Construye un reporte estructurado de los errores léxicos detectados durante el análisis, indicando la línea, el lexema con fallo y la descripción técnica de la causa. Si no hay errores, genera un mensaje de conformidad al 100%.
+* **Descripción**: Construye un reporte estructurado de los errores léxicos detectados durante el análisis con la línea, el lexema y el diagnóstico. Con una lista vacía, informa que el lexer terminó sin incidencias.
 * **Parámetros**:
   * `errores`: Vector de tokens de tipo `LEX_ERROR`.
 * **Retorno**: Cadena formateada para la interfaz y el archivo `errores.txt`.
@@ -274,16 +274,16 @@ Gestiona la importación y extracción de texto desde diversos formatos físicos
 * **Descripción**: Retorna la última cadena de error producida durante los procesos de lectura o extracción.
 
 ##### `static std::string leerTextoPlano(const std::string& ruta)`
-* **Descripción**: Abre el archivo mediante `std::ifstream` en modo binario, carga su contenido completo en un `std::string` y normaliza los saltos de línea `\r\n` o `\r` a `\n`.
+* **Descripción**: Lee el contenido mediante `std::ifstream` en modo texto y lo devuelve como `std::string`.
 
 ##### `static std::string extraerDocx(const std::string& ruta)`
 * **Descripción**: Los archivos `.docx` son contenedores ZIP con especificación OpenXML. Este método invoca un subproceso ligero en PowerShell para abrir el archivo como archivo comprimido ZIP (`System.IO.Compression.ZipFile`), leer el archivo interno `word/document.xml` y extraer el contenido textual de las etiquetas `<w:t>`.
 
 ##### `static std::string extraerPdf(const std::string& ruta)`
-* **Descripción**: Ejecuta una extracción asistida por script en segundo plano para leer secuencias de texto legibles de documentos PDF y volcarlas en memoria.
+* **Descripción**: Usa la automatización COM de Microsoft Word en Windows para convertir el PDF en texto y devolver su contenido.
 
 ##### `static std::string ejecutarPS(const std::string& script)`
-* **Descripción**: Crea un proceso oculto invocando `powershell.exe -NoProfile -NonInteractive` a través de la API Win32 `CreateProcessA` con pipes anónimos para redirigir `stdout` y capturar la salida en memoria sin abrir consolas visibles al usuario.
+* **Descripción**: Inicia un proceso oculto mediante `CreateProcessA`. Ejecuta un script temporal con PowerShell y lee la salida redirigida a un archivo temporal.
 
 ---
 
@@ -292,7 +292,7 @@ Gestiona la importación y extracción de texto desde diversos formatos físicos
 Implementa la interfaz gráfica de usuario en modo nativo Win32 (sin requerir dependencias de terceros ni frameworks pesados).
 
 ### 6.1 Controles e Identificadores
-* `IDC_TAB (100)`: Control de pestañas (`SysTabControl32`) con 5 pestañas de navegación.
+* `IDC_TAB (100)`: Control de pestañas (`SysTabControl32`) con seis pestañas de navegación.
 * `IDC_BTN_ABRIR (101)`: Botón "Abrir Archivo".
 * `IDC_BTN_ANALIZAR (102)`: Botón "Analizar".
 * `IDC_LABEL_FILE (103)`: Etiqueta estática con el nombre del archivo activo.
@@ -301,7 +301,9 @@ Implementa la interfaz gráfica de usuario en modo nativo Win32 (sin requerir de
 * `IDC_EDIT_TOKENS (110)`: Panel de visualización de secuencia y tabla de tokens.
 * `IDC_EDIT_TABLA (111)`: Panel de visualización de la tabla de símbolos.
 * `IDC_EDIT_ERRORES (112)`: Panel de diagnóstico integral (léxico y sintáctico).
-* `IDC_EDIT_AST (113)`: Panel de visualización jerárquica del Árbol de Sintaxis Abstracta (AST).
+* `IDC_AST_GRAPH (113)`: Vista nativa del AST con ajuste y ampliación.
+* `IDC_EDIT_CONSOLA (114)`: Panel de salida del intérprete.
+* `IDC_BTN_AJUSTAR_AST (115)`: Botón para abrir la vista gráfica y ajustarla al área visible.
 
 ### 6.2 Funciones Principales
 
@@ -314,17 +316,17 @@ Implementa la interfaz gráfica de usuario en modo nativo Win32 (sin requerir de
 
 ##### `LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)`
 * **Descripción**: Procedimiento de ventana encargado de procesar los mensajes del sistema operativo:
-  * `WM_CREATE`: Crea fuentes Segoe UI y Consolas, botones, etiqueta, pestañas y los cinco paneles `EDIT`.
+  * `WM_CREATE`: Crea las fuentes, los controles de edición, las pestañas y la vista del AST.
   * `WM_SIZE`: Invoca `redimensionarPaneles()` para diseño adaptable dinámico.
   * `WM_COMMAND`: Maneja las pulsaciones de los botones Abrir (`IDC_BTN_ABRIR`) y Analizar (`IDC_BTN_ANALIZAR`).
   * `WM_NOTIFY`: Responde a la notificación `TCN_SELCHANGE` para alternar la pestaña activa.
   * `WM_DESTROY`: Invoca `PostQuitMessage(0)` para cerrar la aplicación ordenadamente.
 
 ##### `static void ejecutarAnalisis(HWND hWnd)`
-* **Descripción**: Obtiene el texto del control `hEditEntrada`, ejecuta las validaciones de contención en `ErrorHandler`, ejecuta el `Lexer`, ejecuta el `Parser`, construye el AST, actualiza los paneles de resultados en la GUI, actualiza el banner de estado (`[✓]` o `[✗]`), conmuta a la pestaña correspondiente y guarda copias físicas en `output/tokens.txt`, `output/tabla_simbolos.txt`, `output/ast.txt` y `output/errores.txt`.
+* **Descripción**: Valida el texto del editor, ejecuta el lexer y el parser, actualiza las vistas y selecciona el AST gráfico o el diagnóstico. Exporta `tokens.txt`, `tabla_simbolos.txt`, `ast.txt`, `ast.svg` y `errores.txt` en `output/`.
 
 ##### `static void mostrarPestana(int idx)`
-* **Descripción**: Oculta los cinco controles `EDIT` y hace visible exclusivamente el correspondiente al índice de la pestaña seleccionada (0: Entrada, 1: Tokens, 2: Tabla, 3: AST, 4: Errores).
+* **Descripción**: Muestra la vista correspondiente al índice seleccionado. El orden es Entrada, Consola, Tokens, Tabla de símbolos, AST Gráfico y Diagnóstico.
 
 ##### `static void redimensionarPaneles(HWND hWnd)`
 * **Descripción**: Calcula las coordenadas del área cliente de la ventana y ajusta proporcionalmente el tamaño y posición de la barra superior, el control de pestañas y el área interna de los paneles de edición.

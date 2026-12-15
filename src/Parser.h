@@ -18,10 +18,12 @@ struct SyntaxError {
 };
 
 /* Analizador Sintactico por Descenso Recursivo para el Lenguaje LP */
+enum class GramaticaLP { Documento, Extendida };
+
 class Parser {
 public:
     /* Inicializa con la lista de tokens producida por el lexer */
-    explicit Parser(const vector<Token>& tokens);
+    explicit Parser(const vector<Token>& tokens, GramaticaLP gramatica = GramaticaLP::Documento);
 
     /* Ejecuta el analisis sintactico completo y construye el AST */
     shared_ptr<ProgramNode> parsear();
@@ -37,6 +39,7 @@ public:
 
 private:
     const vector<Token>& tokens;
+    const GramaticaLP gramatica;
     size_t pos;
     vector<SyntaxError> errores;
     shared_ptr<ProgramNode> astRaiz;
@@ -72,7 +75,7 @@ private:
     /* LISTA_PARAMETROS -> , TIPO id LISTA_PARAMETROS | ε */
     void parseListaParametros(vector<FunctionDeclNode::Parametro>& params);
 
-    /* PRINCIPAL -> [TIPO_RETORNO] main ( ) BLOQUE */
+    /* PRINCIPAL -> main ( ) BLOQUE */
     shared_ptr<FunctionDeclNode> parsePrincipal();
 
     /* BLOQUE -> { LISTA_VARIABLES COMANDOS } */
@@ -105,7 +108,7 @@ private:
     /* ESCRITURA -> println ( TERMINO_ESCRITURA NUEVO_TERMINO_ESCRITURA ) ; */
     shared_ptr<PrintlnNode> parseEscritura();
 
-    /* TERMINO_ESCRITURA -> EXPRESION */
+    /* TERMINO_ESCRITURA -> id DIMENSION2 | CONSTANTE | texto */
     shared_ptr<ExprNode> parseTerminoEscritura();
 
     /* NUEVO_TERMINO_ESCRITURA -> , TERMINO_ESCRITURA NUEVO_TERMINO_ESCRITURA | ε */
@@ -120,10 +123,10 @@ private:
     /* MIENTRAS -> while ( EXPRESION ) BLOQUE */
     shared_ptr<WhileNode> parseMientras();
 
-    /* ASIGNACION -> id [DIMENSION2] = COMPLEMENTO ; */
+    /* ASIGNACION -> id = COMPLEMENTO ; */
     shared_ptr<AssignNode> parseAsignacion();
 
-    /* COMPLEMENTO -> EXPRESION (incluye llamadas a funciones) */
+    /* COMPLEMENTO -> EXPRESION | FUNCION */
     shared_ptr<ExprNode> parseComplemento();
 
     /* FUNCION -> func id ( ARGUMENTOS ) */
@@ -152,6 +155,7 @@ private:
     shared_ptr<ExprNode> parseExpresionMultiplicativa2(shared_ptr<ExprNode> izq);
     shared_ptr<ExprNode> parseFactor();
     shared_ptr<ExprNode> parseTermino();
+    shared_ptr<LiteralNode> parseTexto();
     string parseSigno();
     shared_ptr<LiteralNode> parseConstante();
 

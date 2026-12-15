@@ -123,6 +123,8 @@ private:
     RuntimeValue invocarFuncion(const string& nombre, const vector<RuntimeValue>& args, int linea);
 
     /* Utilidades */
+    bool escribirDestino(const string& nombre, const vector<shared_ptr<ExprNode>>& indices,
+                         const RuntimeValue& valor, int linea, shared_ptr<Environment> env);
     RuntimeValue valorPorDefecto(const string& tipo);
     void reportarErrorRuntime(const string& msg, int linea);
     void verificarPasos(int linea);

@@ -10,6 +10,7 @@
 # ==========================
 
 cmake-build-*/
+/build/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
@@ -59,6 +60,7 @@ output/ast.svg
 # ==========================
 
 *.pdf
+!/docs/Informe_Final_Compiladores_LP.pdf
 *.docx
 
 # ==========================

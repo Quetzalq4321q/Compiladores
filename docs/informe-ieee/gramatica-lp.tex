@@ -1,0 +1,54 @@
+% Transcripción de la tabla del documento Gramatica_LP_LL1.docx.
+\subsection{Programa, funciones y bloque}
+\produccion{PROGRAMA}{LISTA\_FUNCIONES PRINCIPAL}
+\produccion{LISTA\_FUNCIONES}{DECLARACION\_FUNCION LISTA\_FUNCIONES \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{DECLARACION\_FUNCION}{TIPO\_RETORNO id ( PARAMETROS ) BLOQUE}
+\produccion{TIPO\_RETORNO}{TIPO \allowbreak{}\textbar{} void}
+\produccion{TIPO}{TIPO\_BASE DIMENSION}
+\produccion{TIPO\_BASE}{char \allowbreak{}\textbar{} float \allowbreak{}\textbar{} int \allowbreak{}\textbar{} boolean}
+\produccion{DIMENSION}{[ num\_int ] DIMENSION \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{PARAMETROS}{TIPO id LISTA\_PARAMETROS \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{LISTA\_PARAMETROS}{, TIPO id LISTA\_PARAMETROS \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{PRINCIPAL}{main ( ) BLOQUE}
+\produccion{BLOQUE}{\{ LISTA\_VARIABLES COMANDOS \}}
+\subsection{Declaraciones locales y comandos}
+\produccion{LISTA\_VARIABLES}{TIPO id LISTA\_ID ; LISTA\_VARIABLES \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{LISTA\_ID}{, id LISTA\_ID \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{COMANDOS}{COMANDO COMANDOS \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{COMANDO}{LECTURA \allowbreak{}\textbar{} ESCRITURA \allowbreak{}\textbar{} ASIGNACION \allowbreak{}\textbar{} FUNCION \allowbreak{}\textbar{} SELECCION \allowbreak{}\textbar{} MIENTRAS \allowbreak{}\textbar{} RETORNO}
+\subsection{Lectura, escritura y control}
+\produccion{LECTURA}{scanf ( TERMINO\_LECTURA NUEVO\_TERMINO\_LECTURA ) ;}
+\produccion{TERMINO\_LECTURA}{id DIMENSION2}
+\produccion{NUEVO\_TERMINO\_LECTURA}{, TERMINO\_LECTURA NUEVO\_TERMINO\_LECTURA \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{DIMENSION2}{[ EXPRESION\_ADITIVA ] DIMENSION2 \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{ESCRITURA}{println ( TERMINO\_ESCRITURA NUEVO\_TERMINO\_ESCRITURA ) ;}
+\produccion{TERMINO\_ESCRITURA}{id DIMENSION2 \allowbreak{}\textbar{} CONSTANTE \allowbreak{}\textbar{} texto}
+\produccion{NUEVO\_TERMINO\_ESCRITURA}{, TERMINO\_ESCRITURA NUEVO\_TERMINO\_ESCRITURA \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{SELECCION}{if ( EXPRESION ) BLOQUE SINO}
+\produccion{SINO}{else BLOQUE \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{MIENTRAS}{while ( EXPRESION ) BLOQUE}
+\subsection{Asignación, llamadas y retorno}
+\produccion{ASIGNACION}{id = COMPLEMENTO ;}
+\produccion{COMPLEMENTO}{EXPRESION \allowbreak{}\textbar{} FUNCION}
+\produccion{FUNCION}{func id ( ARGUMENTOS )}
+\produccion{ARGUMENTOS}{EXPRESION NUEVO\_ARGUMENTO \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{NUEVO\_ARGUMENTO}{, EXPRESION NUEVO\_ARGUMENTO \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{RETORNO}{return EXPRESION ;}
+\subsection{Expresiones, factores y constantes}
+\produccion{EXPRESION}{EXPRESION\_O}
+\produccion{EXPRESION\_O}{EXPRESION\_Y EXPRESION\_O2}
+\produccion{EXPRESION\_O2}{\textbar{}\textbar{} EXPRESION\_Y EXPRESION\_O2 \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{EXPRESION\_Y}{EXPRESION\_RELACIONAL EXPRESION\_Y2}
+\produccion{EXPRESION\_Y2}{\&\& EXPRESION\_RELACIONAL EXPRESION\_Y2 \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{EXPRESION\_RELACIONAL}{EXPRESION\_ADITIVA EXPRESION\_RELACIONAL2}
+\produccion{EXPRESION\_RELACIONAL2}{comp EXPRESION\_ADITIVA \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{EXPRESION\_ADITIVA}{EXPRESION\_MULTIPLICATIVA EXPRESION\_ADITIVA2}
+\produccion{EXPRESION\_ADITIVA2}{OPERADOR\_ADITIVO EXPRESION\_MULTIPLICATIVA EXPRESION\_ADITIVA2 \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{OPERADOR\_ADITIVO}{+ \allowbreak{}\textbar{} -}
+\produccion{EXPRESION\_MULTIPLICATIVA}{FACTOR EXPRESION\_MULTIPLICATIVA2}
+\produccion{EXPRESION\_MULTIPLICATIVA2}{OPERADOR\_MULTIPLICATIVO FACTOR EXPRESION\_MULTIPLICATIVA2 \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{OPERADOR\_MULTIPLICATIVO}{* \allowbreak{}\textbar{} / \allowbreak{}\textbar{} \%}
+\produccion{FACTOR}{SIGNO TERMINO \allowbreak{}\textbar{} texto \allowbreak{}\textbar{} ! FACTOR \allowbreak{}\textbar{} ( EXPRESION )}
+\produccion{TERMINO}{id DIMENSION2 \allowbreak{}\textbar{} CONSTANTE}
+\produccion{SIGNO}{+ \allowbreak{}\textbar{} - \allowbreak{}\textbar{} \ensuremath{\varepsilon}}
+\produccion{CONSTANTE}{num\_int \allowbreak{}\textbar{} num\_dec}

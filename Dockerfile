@@ -27,8 +27,11 @@ COPY res/ ./res/
 RUN cmake -B cmake-build -G Ninja -DCMAKE_BUILD_TYPE=Release && \
     cmake --build cmake-build --target compilador_lp test_lexer test_parser
 
-# Ejecutar las pruebas unitarias lexicas y sintacticas durante el build para validar cero errores
-RUN ./cmake-build/test_lexer && ./cmake-build/test_parser
+# Verificar las suites registradas y preparar las bibliotecas del compilador.
+RUN ctest --test-dir cmake-build --output-on-failure && \
+    mkdir -p /build/runtime-libs && \
+    cp "$(g++ -print-file-name=libstdc++.so.6)" /build/runtime-libs/libstdc++.so.6 && \
+    cp "$(g++ -print-file-name=libgcc_s.so.1)" /build/runtime-libs/libgcc_s.so.1
 
 # ------------------------------------------------------------------------------
 # Etapa 2: Imagen Final Ultraligera para Ejecución
@@ -40,6 +43,11 @@ LABEL maintainer="Compiladores LP - Catedra Compiladores" \
       version="2.0.0"
 
 WORKDIR /app
+
+# GCC 13 del builder aporta una libstdc++ más reciente que la de Debian Bookworm.
+# Mantenerla junto al binario evita fallos GLIBCXX_3.4.31/3.4.32 al ejecutar.
+COPY --from=builder /build/runtime-libs/ /usr/local/lib64/
+ENV LD_LIBRARY_PATH=/usr/local/lib64
 
 # Crear directorios de trabajo
 RUN mkdir -p /app/input /app/output /app/res
@@ -60,7 +68,7 @@ VOLUME ["/app/input", "/app/output"]
 # Configuración de terminal con colores ANSI
 ENV TERM=xterm-256color
 
-# Punto de entrada predeterminado: analizador léxico LP
+# Punto de entrada predeterminado: consola de Compiladores LP
 ENTRYPOINT ["/app/compilador_lp"]
 
 # Parámetro por defecto: procesar input/ejemplo.lp

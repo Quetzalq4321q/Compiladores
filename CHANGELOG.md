@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## Entrega final de Papichulko Team
+
+- Implementado el perfil predeterminado de la gramática LL(1) del curso. La consola y WinAPI permiten seleccionar el perfil extendido para las fuentes históricas.
+- Corregida la interpretación de dimensiones declaradas en el tipo y la construcción del AST parcial al encontrar un índice incompleto.
+- Añadidos casos positivos y negativos del documento y comprobaciones de compatibilidad de las entregas anteriores.
+- Publicado el informe final académico en PDF, con fuentes LaTeX y la gramática de referencia completa. La cronología usa fechas y commits de Git y distingue las etiquetas de publicación de los hitos internos.
+
+## Revisión final
+
+- Corregida la escritura de `scanf` en destinos indexados y añadidas pruebas para preservar elementos vecinos y diagnosticar índices fuera de rango.
+- La CLI informa argumentos inesperados y actualiza el reporte de ejecución cuando el análisis omite la interpretación. Las salidas respetan los saltos de línea definidos por cada reporte.
+- Actualizados los scripts de compilación directa para enlazar el grafo del AST y preparada la verificación de CTest, CLI y Docker en GitHub Actions.
+- Incorporado el informe final en Markdown y Word al repositorio y al empaquetado portátil.
+
 ## 2.3.1 - 2026-11-24 - Distribución del AST
 
 ### Motivo
@@ -53,7 +67,7 @@ Se compiló la aplicación en modo Release, pasaron las pruebas de lexer y parse
 - Se añadieron protecciones ante división por cero y ciclos que exceden el límite de pasos.
 - Se amplió la interfaz WinAPI con una consola de ejecución y se configuró el empaquetado portátil.
 
-## 2.0.0 - 2026-11-11
+## 2.0.0 - 2026-11-10
 
 - Se incorporaron el analizador sintáctico por descenso recursivo, el AST y las primeras pruebas del parser.
 - La interfaz gráfica pasó a mostrar el resultado sintáctico y el árbol.
@@ -70,6 +84,6 @@ Se compiló la aplicación en modo Release, pasaron las pruebas de lexer y parse
 
 - Se añadió la interfaz gráfica WinAPI.
 
-## 0.1.0 - 2026-09-25
+## 0.1.0 - 2026-09-15
 
 - Se creó el prototipo del analizador léxico.

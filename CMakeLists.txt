@@ -1,15 +1,14 @@
 # Configura los ejecutables de analisis, interfaz y pruebas de LP.
 cmake_minimum_required(VERSION 3.20)
 
-project(Compiladores)
+project(Compiladores LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Optimizacion y enlace estatico de librerias de runtime C++ (elimina errores de libgcc y libstdc++ faltantes)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3")
+# En MinGW, enlazar el runtime de C++ con los ejecutables distribuidos.
 if (WIN32 AND MINGW)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libgcc -static-libstdc++")
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libgcc -static-libstdc++")
+    add_link_options(-static-libgcc -static-libstdc++)
     # Copia automatica de libwinpthread-1.dll al directorio de salida para evitar errores de DLL faltante
     get_filename_component(MINGW_BIN_DIR ${CMAKE_CXX_COMPILER} DIRECTORY)
     find_file(WINPTHREAD_DLL "libwinpthread-1.dll" PATHS ${MINGW_BIN_DIR})
@@ -20,6 +19,7 @@ endif()
 
 # 1. Aplicacion principal con interfaz visual (Windows WinAPI con 6 Pestanas y Ejecucion)
 if (WIN32)
+    enable_language(RC)
     add_executable(Compiladores WIN32
             src/main.cpp
             src/Token.cpp
